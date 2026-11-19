@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/widgets/coming_soon_screen.dart';
 import '../core/widgets/debug_screen_tag.dart';
 import '../core/widgets/wherehouse_bottom_nav.dart';
 import '../features/escaner/presentation/buscador_screen.dart';
@@ -40,8 +39,11 @@ import '../features/firmas/presentation/firmas_pendientes_screen.dart';
 import '../features/oc_borrador/presentation/oc_borrador_screen.dart';
 import '../features/oc_simple/presentation/oc_simple_screen.dart';
 import '../features/pos/presentation/pos_screen.dart';
+import '../features/picking_asignacion/presentation/asignacion_home_screen.dart';
+import '../features/picking_asignacion/presentation/asignacion_subpedido_screen.dart';
 import '../features/picking_control/presentation/picking_control_detalle_screen.dart';
 import '../features/picking_control/presentation/picking_control_home_screen.dart';
+import '../features/picking_control/presentation/picking_control_pedido_screen.dart';
 import '../features/picking_operario/presentation/picking_home_screen.dart';
 import '../features/picking_operario/presentation/picking_trabajo_screen.dart';
 import '../features/picking_operario/presentation/quitar_productos_screen.dart';
@@ -420,7 +422,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/picking-asignacion',
-        builder: (context, state) => const ComingSoonScreen(titulo: 'Asignar pickers'),
+        builder: (context, state) =>
+            const DebugScreenTag(label: 'Asignar pickers · Inicio', child: AsignacionHomeScreen()),
+      ),
+      GoRoute(
+        path: '/picking-asignacion/subpedido/:id',
+        builder: (context, state) => DebugScreenTag(
+          label: 'Asignar pickers · Subpedido',
+          child: AsignacionSubpedidoScreen(idPedidoSubpedido: int.parse(state.pathParameters['id']!)),
+        ),
       ),
       GoRoute(
         path: '/picking-operario',
@@ -448,6 +458,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/picking-control',
         builder: (context, state) =>
             const DebugScreenTag(label: 'Control de picking · Inicio', child: PickingControlHomeScreen()),
+      ),
+      GoRoute(
+        path: '/picking-control/pedido/:id',
+        builder: (context, state) => DebugScreenTag(
+          label: 'Control de picking · Pedido',
+          child: PickingControlPedidoScreen(idPedido: int.parse(state.pathParameters['id']!)),
+        ),
       ),
       GoRoute(
         path: '/picking-control/subpedido/:id',

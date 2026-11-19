@@ -32,7 +32,9 @@ final pedidoSubpedidosProvider = FutureProvider.family
 /// `NuevoSubpedidoSheet`, mismo listado que usa su picker).
 final pedidoEstandaresActivosProvider = FutureProvider.family
     .autoDispose<List<PedidoEstandarResumen>, int>((ref, idCliente) {
-      return ref.watch(pedidosRepositoryProvider).estandaresDeCliente(idCliente);
+      return ref
+          .watch(pedidosRepositoryProvider)
+          .estandaresDeCliente(idCliente);
     });
 
 /// Ítems de un subpedido, para `SubpedidoItemsScreen` (llega al tocar un
@@ -40,6 +42,47 @@ final pedidoEstandaresActivosProvider = FutureProvider.family
 final subpedidoItemsProvider = FutureProvider.family
     .autoDispose<List<SubpedidoItemResumen>, int>((ref, idPedidoSubpedido) {
       return ref.watch(pedidosRepositoryProvider).itemsDe(idPedidoSubpedido);
+    });
+
+/// Faltante de stock de un ítem (Detalle del ítem). Clave: (subpedido, ítem).
+final itemFaltanteProvider = FutureProvider.family.autoDispose<FaltanteItem, (int, int)>((ref, ids) {
+  return ref.watch(pedidosRepositoryProvider).faltanteItem(ids.$1, ids.$2);
+});
+
+/// Quién y cuándo hizo cada paso del subpedido (⋮ → Información).
+final subpedidoInfoProvider = FutureProvider.family.autoDispose<SubpedidoInfo, int>((ref, idPedidoSubpedido) {
+  return ref.watch(pedidosRepositoryProvider).subpedidoInfo(idPedidoSubpedido);
+});
+
+/// Observaciones del subpedido (⋮ → Observaciones, y el puntito rojo).
+final subpedidoObservacionesProvider = FutureProvider.family.autoDispose<SubpedidoObservaciones, int>((
+  ref,
+  idPedidoSubpedido,
+) {
+  return ref.watch(pedidosRepositoryProvider).subpedidoObservaciones(idPedidoSubpedido);
+});
+
+/// Observaciones globales del cliente/sucursal para el producto de un ítem
+/// (alerta en `SubpedidoItemDetalleScreen`).
+final itemObsGlobalesProvider = FutureProvider.family
+    .autoDispose<ObsGlobalesItem, int>((ref, idPedidoSubpedidoItem) {
+      return ref.watch(pedidosRepositoryProvider).obsGlobalesItem(idPedidoSubpedidoItem);
+    });
+
+/// Seguimiento físico de un ítem (reservado/pickeado/controlado/cargado/
+/// entregado) para `SubpedidoItemDetalleScreen`.
+final itemSeguimientoProvider = FutureProvider.family
+    .autoDispose<ItemSeguimiento, int>((ref, idPedidoSubpedidoItem) {
+      return ref.watch(pedidosRepositoryProvider).seguimientoItem(idPedidoSubpedidoItem);
+    });
+
+/// Excels adjuntados desde la app a un subpedido, pendientes de cargar en la
+/// web — `SubpedidoItemsScreen` los muestra para confirmar que se subieron.
+final subpedidoExcelsPendientesProvider = FutureProvider.family
+    .autoDispose<List<SubpedidoExcelAdjunto>, int>((ref, idPedidoSubpedido) {
+      return ref
+          .watch(pedidosRepositoryProvider)
+          .excelsPendientesDe(idPedidoSubpedido);
     });
 
 final pedidosBusquedaProvider = StateProvider<String>((ref) => '');
@@ -69,4 +112,17 @@ final pedidosSinSubpedidosProvider = FutureProvider.family
       return ref
           .watch(pedidosRepositoryProvider)
           .sinSubpedidos(q: query.isEmpty ? null : query);
+    });
+
+/// Config de creación de pedidos del almacén base (ver
+/// `PedidosConfigCreacion`). Si falla (sin permiso `pedidos_config.ver`,
+/// migración sin correr) cae a los defaults: estándar sí, en blanco no —
+/// el comportamiento de siempre.
+final pedidosConfigCreacionProvider =
+    FutureProvider.autoDispose<PedidosConfigCreacion>((ref) async {
+      try {
+        return await ref.watch(pedidosRepositoryProvider).configCreacion();
+      } catch (_) {
+        return const PedidosConfigCreacion();
+      }
     });

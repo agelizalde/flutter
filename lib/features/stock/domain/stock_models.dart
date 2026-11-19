@@ -449,3 +449,127 @@ class ProductoStockDetalle {
   final StockResumen resumen;
   final List<ExistenciaStock> existencias;
 }
+
+
+// ───────────────────────── Ubicaciones de ARMADO ─────────────────────────
+
+/// Subpedido que ocupa una ubicación de armado
+/// (`GET /stock/ubicaciones/{id}/armado`).
+class ArmadoSubpedido {
+  ArmadoSubpedido({
+    required this.idPedidoSubpedido,
+    required this.idPedido,
+    this.codigoPedido,
+    this.clienteNombre,
+    this.sucursalNombre,
+    this.tipoSubpedido,
+    required this.estado,
+    required this.contenedores,
+    required this.sueltos,
+  });
+
+  factory ArmadoSubpedido.fromJson(Map<String, dynamic> j) => ArmadoSubpedido(
+    idPedidoSubpedido: j['id_pedido_subpedido'] as int,
+    idPedido: j['id_pedido'] as int,
+    codigoPedido: j['codigo_pedido'] as String?,
+    clienteNombre: j['cliente_nombre'] as String?,
+    sucursalNombre: j['sucursal_nombre'] as String?,
+    tipoSubpedido: j['tipo_subpedido'] as String?,
+    estado: j['estado'] as String? ?? '',
+    contenedores: j['contenedores'] as int? ?? 0,
+    sueltos: j['sueltos'] as int? ?? 0,
+  );
+
+  final int idPedidoSubpedido;
+  final int idPedido;
+  final String? codigoPedido;
+  final String? clienteNombre;
+  final String? sucursalNombre;
+  final String? tipoSubpedido;
+  final String estado;
+  final int contenedores;
+  final int sueltos;
+
+  /// "Cliente - Sucursal - Tipo".
+  String get titulo {
+    final partes = [clienteNombre, sucursalNombre, tipoSubpedido].where((p) => p != null && p.trim().isNotEmpty);
+    return partes.isEmpty ? (codigoPedido ?? 'Subpedido #$idPedidoSubpedido') : partes.join(' - ');
+  }
+}
+
+class ArmadoOcupacion {
+  ArmadoOcupacion({required this.esArmado, required this.subpedidos});
+
+  factory ArmadoOcupacion.fromJson(Map<String, dynamic> j) => ArmadoOcupacion(
+    esArmado: j['es_armado'] == true,
+    subpedidos: (j['subpedidos'] as List? ?? []).cast<Map<String, dynamic>>().map(ArmadoSubpedido.fromJson).toList(),
+  );
+
+  final bool esArmado;
+  final List<ArmadoSubpedido> subpedidos;
+}
+
+/// Producto pickeado que está físicamente en el armado (suelto o en cajón).
+class ArmadoItem {
+  ArmadoItem({
+    required this.productoNombre,
+    this.codigoInterno,
+    this.productoCliente,
+    required this.cantidad,
+    this.unidad,
+    this.lote,
+    this.vencimiento,
+    this.estadoItem,
+    this.picker,
+  });
+
+  factory ArmadoItem.fromJson(Map<String, dynamic> j) => ArmadoItem(
+    productoNombre: j['producto_nombre'] as String? ?? '',
+    codigoInterno: j['codigo_interno'] as String?,
+    productoCliente: j['producto_cliente'] as String?,
+    cantidad: parseDouble(j['cantidad']),
+    unidad: j['unidad'] as String?,
+    lote: j['lote'] as String?,
+    vencimiento: j['vencimiento'] as String?,
+    estadoItem: j['estado_item'] as String?,
+    picker: j['picker'] as String?,
+  );
+
+  final String productoNombre;
+  final String? codigoInterno;
+  final String? productoCliente;
+  final double cantidad;
+  final String? unidad;
+  final String? lote;
+  final String? vencimiento;
+  final String? estadoItem;
+  final String? picker;
+}
+
+class ArmadoContenedor {
+  ArmadoContenedor({required this.idContenedor, required this.identificador, required this.items});
+
+  factory ArmadoContenedor.fromJson(Map<String, dynamic> j) => ArmadoContenedor(
+    idContenedor: j['id_contenedor'] as int,
+    identificador: j['identificador'] as String? ?? '',
+    items: (j['items'] as List? ?? []).cast<Map<String, dynamic>>().map(ArmadoItem.fromJson).toList(),
+  );
+
+  final int idContenedor;
+  final String identificador;
+  final List<ArmadoItem> items;
+}
+
+/// `GET /stock/ubicaciones/{id}/armado/subpedidos/{sp}`.
+class ArmadoContenido {
+  ArmadoContenido({required this.contenedores, required this.sueltos});
+
+  factory ArmadoContenido.fromJson(Map<String, dynamic> j) => ArmadoContenido(
+    contenedores:
+        (j['contenedores'] as List? ?? []).cast<Map<String, dynamic>>().map(ArmadoContenedor.fromJson).toList(),
+    sueltos: (j['sueltos'] as List? ?? []).cast<Map<String, dynamic>>().map(ArmadoItem.fromJson).toList(),
+  );
+
+  final List<ArmadoContenedor> contenedores;
+  final List<ArmadoItem> sueltos;
+}

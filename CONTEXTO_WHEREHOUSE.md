@@ -528,7 +528,7 @@ El usuario compartió un ZPL real que ya usa en producción — distinto de lo r
 | 0 | ✅ Flutter SDK instalado, `flutter create`, arquitectura base (Riverpod + Dio + Drift + go_router), login funcional contra `/auth/login`+`/auth/me` |
 | 1 | ✅ Control de stock (solo lectura) |
 | 2 | ✅ Picking operario (flujo core + Quitar productos/despickeo + config por almacén + acciones de supervisor + devolver ítem — ver §12d; falta informe) |
-| 3 | Asignación de pickers pendiente; ✅ Control de calidad (flujo core — ver §12e; faltan cancelar/desconfirmar/informe) |
+| 3 | ✅ Asignación de pickers (`/picking-asignacion`: lista → lugar de armado → equipo/por zona; gate `picking_asignacion.asignar`); ✅ Control de calidad (flujo core — ver §12e; faltan cancelar/desconfirmar/informe) |
 | 4 | ✅ Recepción (solo manual) + Traslados |
 | 5 | Expedición (post definición backend) + Generación de pedidos |
 | 6 | ✅ Producción (flujo core — ver §12f); resto de módulos del depósito (mermas, ajustes de stock, informes, etc.) |

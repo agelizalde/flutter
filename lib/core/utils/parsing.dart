@@ -80,3 +80,28 @@ String formatCantidad(double valor, {required bool pesable}) {
       ? redondeado.toStringAsFixed(0)
       : redondeado.toString();
 }
+
+/// Número con formato de Paraguay: "." separador de miles y "," decimal
+/// (ej. 33333 → "33.333", 2.5 → "2,5", 1234.75 → "1.234,75"). Hasta
+/// [maxDecimales] decimales, sin ceros de relleno; redondea antes para no
+/// mostrar ruido de coma flotante.
+String formatNumeroPy(double valor, {int maxDecimales = 3}) {
+  final negativo = valor < 0;
+  final redondeado = double.parse(valor.abs().toStringAsFixed(maxDecimales));
+  final parteEntera = redondeado.truncate();
+  final enteroStr = parteEntera.toString();
+
+  final buffer = StringBuffer();
+  for (var i = 0; i < enteroStr.length; i++) {
+    if (i > 0 && (enteroStr.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(enteroStr[i]);
+  }
+
+  var decimales = redondeado.toStringAsFixed(maxDecimales).split('.').length > 1
+      ? redondeado.toStringAsFixed(maxDecimales).split('.')[1]
+      : '';
+  decimales = decimales.replaceFirst(RegExp(r'0+$'), '');
+
+  final signo = negativo && redondeado != 0 ? '-' : '';
+  return decimales.isEmpty ? '$signo$buffer' : '$signo$buffer,$decimales';
+}

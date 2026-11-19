@@ -20,6 +20,73 @@ class PedidosRepository {
   Future<List<PedidoSinSubpedidos>> sinSubpedidos({String? q}) =>
       _pedidosApi.sinSubpedidos(q: q);
 
+  Future<List<UnidadVenta>> unidadesVenta(int idProducto) => _pedidosApi.unidadesVenta(idProducto);
+
+  Future<({int? idItemNuevo, int tareas})> cambiarProductoItem({
+    required SubpedidoItemResumen item,
+    required int idProductoNuevo,
+    required int idUnidadNueva,
+  }) => _pedidosApi.cambiarProductoItem(item: item, idProductoNuevo: idProductoNuevo, idUnidadNueva: idUnidadNueva);
+
+  Future<int> cambiarCantidadItem({required SubpedidoItemResumen item, required double cantidad}) =>
+      _pedidosApi.cambiarCantidadItem(item: item, cantidad: cantidad);
+
+  Future<int> eliminarItem(SubpedidoItemResumen item) => _pedidosApi.eliminarItem(item);
+
+  Future<FaltanteItem> faltanteItem(int idPedidoSubpedido, int idPedidoSubpedidoItem) =>
+      _pedidosApi.faltanteItem(idPedidoSubpedido, idPedidoSubpedidoItem);
+
+  Future<void> resolverFaltante(
+    SubpedidoItemResumen item, {
+    required String accion,
+    int? idProducto,
+    int? idUnidad,
+    double? cantidad,
+  }) => _pedidosApi.resolverFaltante(item, accion: accion, idProducto: idProducto, idUnidad: idUnidad, cantidad: cantidad);
+
+  Future<bool> compraExternaCantidad(SubpedidoItemResumen item, double cantidad) =>
+      _pedidosApi.compraExternaCantidad(item, cantidad);
+
+  Future<bool> entregarSoloPickeado(SubpedidoItemResumen item) => _pedidosApi.entregarSoloPickeado(item);
+
+  Future<void> agregarItem({
+    required int idPedidoSubpedido,
+    required int idProducto,
+    required int idUnidad,
+    required double cantidad,
+    String? observacion,
+  }) => _pedidosApi.agregarItem(
+    idPedidoSubpedido: idPedidoSubpedido,
+    idProducto: idProducto,
+    idUnidad: idUnidad,
+    cantidad: cantidad,
+    observacion: observacion,
+  );
+
+  Future<SubpedidoInfo> subpedidoInfo(int idPedidoSubpedido) => _pedidosApi.subpedidoInfo(idPedidoSubpedido);
+
+  Future<SubpedidoObservaciones> subpedidoObservaciones(int idPedidoSubpedido) =>
+      _pedidosApi.subpedidoObservaciones(idPedidoSubpedido);
+
+  Future<SubpedidoObservaciones> crearObservacionSubpedido(int idPedidoSubpedido, String nota) =>
+      _pedidosApi.crearObservacionSubpedido(idPedidoSubpedido, nota);
+
+  Future<ObsGlobalesItem> obsGlobalesItem(int idPedidoSubpedidoItem) =>
+      _pedidosApi.obsGlobalesItem(idPedidoSubpedidoItem);
+
+  Future<void> crearObsGlobal({
+    required int idPedidoSubpedidoItem,
+    required String observacion,
+    required bool todasSucursales,
+  }) => _pedidosApi.crearObsGlobal(
+    idPedidoSubpedidoItem: idPedidoSubpedidoItem,
+    observacion: observacion,
+    todasSucursales: todasSucursales,
+  );
+
+  Future<ItemSeguimiento> seguimientoItem(int idPedidoSubpedidoItem) =>
+      _pedidosApi.seguimientoItem(idPedidoSubpedidoItem);
+
   Future<List<SubpedidoItemResumen>> itemsDe(int idPedidoSubpedido) =>
       _pedidosApi.itemsDe(idPedidoSubpedido);
 
@@ -75,13 +142,55 @@ class PedidosRepository {
   Future<List<SubpedidoTipoSimple>> tiposSubpedidoListar({String? q}) =>
       _pedidosApi.tiposSubpedidoListar(q: q);
 
+  Future<void> crearSubpedidoEnBlanco({
+    required int idPedido,
+    required int idPedidoSubpedidoTipo,
+  }) => _pedidosApi.crearSubpedidoEnBlanco(
+    idPedido: idPedido,
+    idPedidoSubpedidoTipo: idPedidoSubpedidoTipo,
+  );
+
+  Future<List<SubpedidoExcelAdjunto>> excelsPendientesDe(
+    int idPedidoSubpedido,
+  ) => _pedidosApi.excelsPendientesDe(idPedidoSubpedido);
+
+  Future<List<EstandarSubpedidoOpcion>> subpedidosDeEstandar(
+    int idPedidoEstandar,
+  ) => _pedidosApi.subpedidosDeEstandar(idPedidoEstandar);
+
+  Future<int> cargarEstandarEnSubpedido({
+    required int idPedidoEstandar,
+    required int idPedidoEstandarSubpedido,
+    required int idPedidoSubpedido,
+  }) => _pedidosApi.cargarEstandarEnSubpedido(
+    idPedidoEstandar: idPedidoEstandar,
+    idPedidoEstandarSubpedido: idPedidoEstandarSubpedido,
+    idPedidoSubpedido: idPedidoSubpedido,
+  );
+
+  Future<void> eliminarExcelSubpedido(int idSubpedidoExcelApp) =>
+      _pedidosApi.eliminarExcelSubpedido(idSubpedidoExcelApp);
+
+  Future<void> subirExcelSubpedido({
+    required int idPedidoSubpedido,
+    required List<int> bytes,
+    required String nombreArchivo,
+    String? observacion,
+  }) => _pedidosApi.subirExcelSubpedido(
+    idPedidoSubpedido: idPedidoSubpedido,
+    bytes: bytes,
+    nombreArchivo: nombreArchivo,
+    observacion: observacion,
+  );
+
   Future<PedidosConfigCreacion> configCreacion() =>
       _pedidosApi.configCreacion();
 
   Future<List<ClienteSimple>> clientesListar({
     String? q,
     bool excluirOcasionales = false,
-  }) => _pedidosApi.clientesListar(q: q, excluirOcasionales: excluirOcasionales);
+  }) =>
+      _pedidosApi.clientesListar(q: q, excluirOcasionales: excluirOcasionales);
 
   Future<List<SucursalSimple>> sucursalesDeCliente(int idCliente) =>
       _pedidosApi.sucursalesDeCliente(idCliente);
@@ -121,6 +230,16 @@ class PedidosRepository {
     String? observacion,
   }) => _pedidosApi.anular(
     idPedido: idPedido,
+    expectedVersion: expectedVersion,
+    observacion: observacion,
+  );
+
+  Future<SubpedidoAnularResultado> anularSubpedido({
+    required int idPedidoSubpedido,
+    required int expectedVersion,
+    String? observacion,
+  }) => _pedidosApi.anularSubpedido(
+    idPedidoSubpedido: idPedidoSubpedido,
     expectedVersion: expectedVersion,
     observacion: observacion,
   );

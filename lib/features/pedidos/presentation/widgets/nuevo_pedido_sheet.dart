@@ -101,8 +101,14 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
   List<SucursalSimple> sucursales = [];
   List<PedidoEstandarResumen> estandares = [];
   PedidoEstandarResumen? estandarSel;
-  _Origen origen = config.origenVacioHabilitado ? _Origen.vacio : _Origen.estandar;
-  final simplificado = config.simplificadoDisponible;
+  _Origen origen = config.origenVacioHabilitado
+      ? _Origen.vacio
+      : _Origen.estandar;
+  // Config del almacén (switch + requisitos) O cliente marcado "Pedido
+  // simplificado" en su ficha — el backend rechaza el pedido normal para
+  // ese cliente. Función porque depende del cliente elegido en el sheet.
+  bool simplificado() =>
+      config.simplificadoDisponible || (cliente?.pedidoSimplificado ?? false);
   SubpedidoTipoSimple? tipoSubpedido;
 
   PedidoDetalle? creado;
@@ -114,12 +120,15 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
   final ok = await showFormSheet(
     context,
     titulo: 'Nuevo pedido',
-    textoGuardar: simplificado ? 'Crear y confirmar' : 'Crear pedido',
+    textoGuardar: config.simplificadoDisponible
+        ? 'Crear y confirmar'
+        : 'Crear pedido',
     initialChildSize: 0.92,
     minChildSize: 0.6,
     camposBuilder: (context, setStateSheet) {
       final sucursalVisible =
-          config.sucursalHabilitada && (cliente == null || sucursales.isNotEmpty);
+          config.sucursalHabilitada &&
+          (cliente == null || sucursales.isNotEmpty);
       final origenesElegibles = _origenesVisibles(config, estandares);
 
       return [
@@ -165,8 +174,7 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
         if (sucursalVisible) ...[
           const SizedBox(height: 10),
           PickerField(
-            label:
-                'Sucursal${config.sucursalObligatoria ? ' *' : ''}',
+            label: 'Sucursal${config.sucursalObligatoria ? ' *' : ''}',
             value: sucursal?.nombre,
             placeholder: cliente == null ? 'Elegí cliente' : 'Sin asignar',
             enabled: cliente != null,
@@ -191,7 +199,7 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
         ],
 
         // TIPO DE SUBPEDIDO — solo en modo simplificado, reemplaza al origen.
-        if (simplificado) ...[
+        if (simplificado()) ...[
           const SizedBox(height: 14),
           const _SectionLabel('Subpedido'),
           const SizedBox(height: 8),
@@ -207,7 +215,8 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                 etiqueta: (t) => t.nombre,
                 seleccionado: tipoSubpedido,
                 esIgual: (t) =>
-                    t.idPedidoSubpedidoTipo == tipoSubpedido?.idPedidoSubpedidoTipo,
+                    t.idPedidoSubpedidoTipo ==
+                    tipoSubpedido?.idPedidoSubpedidoTipo,
               );
               if (elegido != null) setStateSheet(() => tipoSubpedido = elegido);
             },
@@ -224,7 +233,9 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
         // ORIGEN DE LOS PRODUCTOS — visible solo con cliente elegido y más
         // de una opción elegible (si Configuración de creación dejó una
         // sola, se usa directo sin mostrar nada para elegir).
-        if (!simplificado && cliente != null && origenesElegibles.length > 1) ...[
+        if (!simplificado() &&
+            cliente != null &&
+            origenesElegibles.length > 1) ...[
           const SizedBox(height: 14),
           const _SectionLabel('Origen del pedido'),
           const SizedBox(height: 8),
@@ -235,7 +246,9 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                 ChoiceChip(
                   label: Text(o == _Origen.vacio ? 'Vacío' : 'Desde estándar'),
                   avatar: Icon(
-                    o == _Origen.vacio ? Icons.edit_outlined : Icons.star_outline,
+                    o == _Origen.vacio
+                        ? Icons.edit_outlined
+                        : Icons.star_outline,
                     size: 16,
                   ),
                   selected: origen == o,
@@ -256,7 +269,9 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
             ],
           ),
         ],
-        if (!simplificado && cliente != null && origen == _Origen.estandar) ...[
+        if (!simplificado() &&
+            cliente != null &&
+            origen == _Origen.estandar) ...[
           const SizedBox(height: 10),
           PickerField(
             label: 'Cargar desde estándar',
@@ -278,7 +293,8 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                     '${e.cantidadSubpedidos} subpedido${e.cantidadSubpedidos != 1 ? 's' : ''} · '
                     '${e.cantidadItems} ítem${e.cantidadItems != 1 ? 's' : ''}',
                 seleccionado: estandarSel,
-                esIgual: (e) => e.idPedidoEstandar == estandarSel?.idPedidoEstandar,
+                esIgual: (e) =>
+                    e.idPedidoEstandar == estandarSel?.idPedidoEstandar,
               );
               if (elegido != null) setStateSheet(() => estandarSel = elegido);
             },
@@ -310,8 +326,7 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
               children: [
                 Expanded(
                   child: PickerField(
-                    label:
-                        'ETA - fecha${config.etaObligatoria ? ' *' : ''}',
+                    label: 'ETA - fecha${config.etaObligatoria ? ' *' : ''}',
                     value: etaFecha != null ? formatFecha(etaFecha!) : null,
                     placeholder: 'Sin definir',
                     onClear: () => setStateSheet(() => etaFecha = null),
@@ -334,7 +349,9 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                         context,
                         horaInicial: etaHora,
                       );
-                      if (elegida != null) setStateSheet(() => etaHora = elegida);
+                      if (elegida != null) {
+                        setStateSheet(() => etaHora = elegida);
+                      }
                     },
                   ),
                 ),
@@ -358,7 +375,9 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                   seleccionado: lugarEntrega,
                   esIgual: (l) => l.idLugar == lugarEntrega?.idLugar,
                 );
-                if (elegido != null) setStateSheet(() => lugarEntrega = elegido);
+                if (elegido != null) {
+                  setStateSheet(() => lugarEntrega = elegido);
+                }
               },
             ),
           ),
@@ -366,12 +385,11 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: PickerField(
-              label:
-                  'Vehículo${config.vehiculoEntregaObligatorio ? ' *' : ''}',
+              label: 'Vehículo${config.vehiculoEntregaObligatorio ? ' *' : ''}',
               value: vehiculo != null
                   ? (vehiculo!.patente != null
-                      ? '${vehiculo!.nombre} (${vehiculo!.patente})'
-                      : vehiculo!.nombre)
+                        ? '${vehiculo!.nombre} (${vehiculo!.patente})'
+                        : vehiculo!.nombre)
                   : null,
               placeholder: 'Sin asignar',
               onTap: () async {
@@ -404,19 +422,28 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
               dense: true,
               title: const Text(
                 'Requiere PGN',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
               ),
             ),
           if (config.permisoAduanaHabilitado)
             CheckboxListTile(
               value: requiereAduana,
-              onChanged: (v) => setStateSheet(() => requiereAduana = v ?? false),
+              onChanged: (v) =>
+                  setStateSheet(() => requiereAduana = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: const Text(
                 'Requiere Aduana',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
               ),
             ),
           const SizedBox(height: 4),
@@ -433,7 +460,7 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
     },
     onGuardar: () async {
       if (cliente == null) throw Exception('Elegí un cliente');
-      if (simplificado && tipoSubpedido == null) {
+      if (simplificado() && tipoSubpedido == null) {
         throw Exception('Elegí el tipo de subpedido');
       }
       if ((etaFecha == null) != (etaHora == null)) {
@@ -476,7 +503,7 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
         );
       }
 
-      if (simplificado) {
+      if (simplificado()) {
         creado = await repositorio.crearSimplificado(
           codigoPedido: _generarCodigoPedido(),
           idCliente: cliente!.idCliente,

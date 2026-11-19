@@ -14,8 +14,17 @@ class PickingControlRepository {
 
   Future<DetalleControl> detalle(int idPedidoSubpedido) => _api.detalle(idPedidoSubpedido);
 
-  Future<IniciarControlResultado> iniciarControl(int idPedidoSubpedido) =>
-      _api.iniciarControl(idPedidoSubpedido);
+  Future<IniciarControlResultado> iniciarControl(int idPedidoSubpedido, {String? modoControl}) =>
+      _api.iniciarControl(idPedidoSubpedido, modoControl: modoControl);
+
+  Future<List<ControladorApto>> controladores({String? q}) => _api.controladores(q: q);
+
+  Future<void> asignarControlador(
+    int idPedidoSubpedido, {
+    required int idUsuario,
+    required String modoControl,
+    bool reasignar = false,
+  }) => _api.asignarControlador(idPedidoSubpedido, idUsuario: idUsuario, modoControl: modoControl, reasignar: reasignar);
 
   Future<RevisarItemResultado> revisarItem({
     required int idPickingControl,

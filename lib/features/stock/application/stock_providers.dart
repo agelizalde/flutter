@@ -143,3 +143,15 @@ final ubicacionesDeZonaProvider = FutureProvider.family
       refrescarEnAcciones(ref);
       return ref.watch(ubicacionesApiProvider).deZona(idZona);
     });
+
+/// Ubicación de armado: subpedidos que la ocupan (Stock · Productos en ubicación).
+final armadoOcupacionProvider = FutureProvider.family.autoDispose<ArmadoOcupacion, int>((ref, idUbicacion) {
+  refrescarEnAcciones(ref);
+  return ref.watch(stockApiProvider).armadoOcupacion(idUbicacion);
+});
+
+/// Contenido de un subpedido en el armado. Clave: (ubicación, subpedido).
+final armadoContenidoProvider = FutureProvider.family.autoDispose<ArmadoContenido, (int, int)>((ref, ids) {
+  refrescarEnAcciones(ref);
+  return ref.watch(stockApiProvider).armadoContenido(ids.$1, ids.$2);
+});

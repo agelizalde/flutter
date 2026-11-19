@@ -224,7 +224,11 @@ class _Contenido extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 2),
             child: Text(
               '${todos.length} pedido(s)',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
             ),
           );
         }
@@ -263,6 +267,7 @@ class _EstadoVacio extends StatelessWidget {
 /// en `/pedidos/subpedidos/ver`, así que el índice acá sirve como "rank" de
 /// avance para calcular el estado agregado del pedido.
 const _ordenEstados = [
+  'BORRADOR',
   'CONFIRMADO',
   'PICKING',
   'CONTROL',
@@ -415,7 +420,10 @@ IconData _iconoTipoSucursal(_PedidoInfo base) {
 }
 
 /// Separador entre datos de una misma línea de la tarjeta.
-const _separador = TextSpan(text: '  ·  ', style: TextStyle(color: AppColors.faint));
+const _separador = TextSpan(
+  text: '  ·  ',
+  style: TextStyle(color: AppColors.faint),
+);
 
 /// Dato con ícono chiquito adelante (lugar de entrega, móvil) para la
 /// segunda línea de la tarjeta.
@@ -459,9 +467,12 @@ class _PedidoTile extends StatelessWidget {
     // entre los que quedan.
     final datos = <List<InlineSpan>>[
       if (tieneSucursal) [TextSpan(text: base.clienteNombre)],
-      if (base.lugarEntregaNombre != null) _datoConIcono(Icons.place_outlined, base.lugarEntregaNombre!),
-      if (base.vehiculoNombre != null) _datoConIcono(Icons.local_shipping_outlined, base.vehiculoNombre!),
-      if (pedido.totalSubpedidos > 1) [TextSpan(text: '${pedido.totalSubpedidos} subpedidos')],
+      if (base.lugarEntregaNombre != null)
+        _datoConIcono(Icons.place_outlined, base.lugarEntregaNombre!),
+      if (base.vehiculoNombre != null)
+        _datoConIcono(Icons.local_shipping_outlined, base.vehiculoNombre!),
+      if (pedido.totalSubpedidos > 1)
+        [TextSpan(text: '${pedido.totalSubpedidos} subpedidos')],
     ];
     if (datos.isEmpty) datos.add([TextSpan(text: base.codigoPedido)]);
     final detalle = <InlineSpan>[
@@ -517,7 +528,11 @@ class _PedidoTile extends StatelessWidget {
                             color: AppColors.accentSoft,
                             borderRadius: BorderRadius.circular(13),
                           ),
-                          child: Icon(_iconoTipoSucursal(base), color: AppColors.accentDark, size: 21),
+                          child: Icon(
+                            _iconoTipoSucursal(base),
+                            color: AppColors.accentDark,
+                            size: 21,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -540,11 +555,17 @@ class _PedidoTile extends StatelessWidget {
                                           ),
                                           _separador,
                                           TextSpan(
-                                            text: base.eta != null ? formatFechaHora(base.eta!) : 'Sin ETA',
+                                            text: base.eta != null
+                                                ? formatFechaHora(base.eta!)
+                                                : 'Sin ETA',
                                             style: TextStyle(
                                               fontSize: 12.5,
-                                              fontWeight: urgencia <= 0 ? FontWeight.w800 : FontWeight.w600,
-                                              color: base.eta != null ? etaColor : AppColors.faint,
+                                              fontWeight: urgencia <= 0
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                              color: base.eta != null
+                                                  ? etaColor
+                                                  : AppColors.faint,
                                             ),
                                           ),
                                         ],
@@ -555,14 +576,21 @@ class _PedidoTile extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: estado.bg,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       estado.etiqueta,
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: estado.fg),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: estado.fg,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -572,7 +600,11 @@ class _PedidoTile extends StatelessWidget {
                                 TextSpan(children: detalle),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.muted),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  height: 1.35,
+                                  color: AppColors.muted,
+                                ),
                               ),
                             ],
                           ),
@@ -605,6 +637,8 @@ class _EstadoVisual {
           AppColors.alertBg,
           AppColors.alertTx,
         );
+      case 'BORRADOR':
+        return const _EstadoVisual('Borrador', AppColors.soft, AppColors.sub);
       case 'CONFIRMADO':
         return const _EstadoVisual(
           'Confirmado',

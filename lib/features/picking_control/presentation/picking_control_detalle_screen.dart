@@ -10,6 +10,8 @@ import '../domain/picking_control_models.dart';
 import 'control_cajon_screen.dart';
 import 'control_lista_screen.dart';
 import 'control_producto_screen.dart';
+import 'picking_control_home_screen.dart' show permisoSupervisorControl;
+import 'widgets/asignar_control_sheet.dart';
 
 /// Busca, entre los grupos ya cargados del subpedido, el cajón cuyo
 /// identificador o código de barras coincide con lo escaneado (sin
@@ -25,17 +27,6 @@ GrupoCajonControl? _matchCajonEscaneado(List<GrupoCajonControl> grupos, String c
     if (codigo == ident || codigo == barras) return g;
   }
   return null;
-}
-
-String _modoLabel(String modo) {
-  switch (modo) {
-    case 'CAJON':
-      return 'cajón';
-    case 'PRODUCTO':
-      return 'producto';
-    default:
-      return 'lista';
-  }
 }
 
 /// Detalle de un subpedido en control: agrupa los ítems listos por cajón
@@ -54,20 +45,57 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
   bool _procesando = false;
   String? _error;
 
-  Future<void> _iniciarControl() async {
+  /// Modo elegido en la tarjeta "Tomar control" (antes de iniciar).
+  String? _modoElegido;
+
+  /// Toma el control del subpedido con el modo elegido y entra directo a
+  /// controlar (Lista/Producto abren su pantalla; Cajón se controla desde la
+  /// grilla de cajones de este mismo detalle).
+  Future<void> _tomarControl(String? modo) async {
     setState(() {
       _procesando = true;
       _error = null;
     });
     try {
-      await ref.read(pickingControlRepositoryProvider).iniciarControl(widget.idPedidoSubpedido);
-      ref.invalidate(detalleControlProvider(widget.idPedidoSubpedido));
+      await ref.read(pickingControlRepositoryProvider).iniciarControl(widget.idPedidoSubpedido, modoControl: modo);
+      // El inicio del módulo tiene que mostrarlo como "sin terminar" si se sale.
+      ref.invalidate(subpedidosControlProvider);
+      final detalle = await ref.refresh(detalleControlProvider(widget.idPedidoSubpedido).future);
+      if (!mounted) return;
+      final activo = detalle.controlActivo;
+      if (activo == null) return;
+      if (activo.modoControl == 'LISTA') {
+        await _abrirLista(activo.idPickingControl, detalle.items);
+      } else if (activo.modoControl == 'PRODUCTO') {
+        await _abrirPorProducto(activo.idPickingControl, detalle.items);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = describeError(e));
     } finally {
       if (mounted) setState(() => _procesando = false);
     }
+  }
+
+  /// Supervisor: asigna/reasigna el subpedido a otro controlador con un modo.
+  Future<void> _asignarAOtro(DetalleControl detalle) async {
+    final asignado = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => AsignarControlSheet(
+        idPedidoSubpedido: widget.idPedidoSubpedido,
+        modos: detalle.modosHabilitados,
+        reasignar: detalle.asignacion != null,
+        idUsuarioActual: detalle.asignacion?.idUsuarioAsignado,
+        modoActual: detalle.asignacion?.modoControl,
+      ),
+    );
+    if (asignado == null || !mounted) return;
+    ref.invalidate(detalleControlProvider(widget.idPedidoSubpedido));
+    ref.invalidate(subpedidosControlProvider);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Control asignado a $asignado')));
   }
 
   Future<void> _abrirCajon(int idPickingControl, GrupoCajonControl grupo) async {
@@ -138,7 +166,9 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(detalleControlProvider(widget.idPedidoSubpedido));
-    final miIdUsuario = ref.watch(authControllerProvider).value?.idUsuario;
+    final usuario = ref.watch(authControllerProvider).value;
+    final miIdUsuario = usuario?.idUsuario;
+    final esSupervisor = usuario?.tienePermiso(permisoSupervisorControl) ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Control de subpedido')),
@@ -181,45 +211,64 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
                         final asignacion = detalle.asignacion;
                         // Asignación exclusiva: si hay alguien asignado y no soy yo,
                         // no puedo iniciar (el backend también lo bloquea con 403).
-                        final asignadoAOtro = asignacion != null && asignacion.idUsuarioAsignado != miIdUsuario;
+                        final asignadoAMi = asignacion != null && asignacion.idUsuarioAsignado == miIdUsuario;
+                        final asignadoAOtro = asignacion != null && !asignadoAMi;
 
-                        if (asignadoAOtro) {
-                          return Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
-                            child: Text(
+                        // Controlador puro: solo lo que le asignaron (el supervisor
+                        // puede tomar cualquiera, el backend lo deja igual).
+                        if (!esSupervisor) {
+                          if (asignadoAOtro) {
+                            return _AvisoBloqueo(
                               'Asignado a ${asignacion.nombreAsignado ?? "otro usuario"} — esperando que inicie el control.',
-                              style: const TextStyle(fontSize: 13, color: AppColors.sub, fontWeight: FontWeight.w600),
-                            ),
-                          );
+                            );
+                          }
+                          if (asignacion == null) {
+                            return const _AvisoBloqueo(
+                              'Este subpedido no te fue asignado. Pedile a un supervisor que te lo asigne para poder controlarlo.',
+                            );
+                          }
                         }
-                        return Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                asignacion != null
-                                    ? 'Te asignaron este control (modo ${_modoLabel(asignacion.modoControl)}). Todavía no lo iniciaste.'
-                                    : 'Todavía no iniciaste el control de este subpedido.',
-                                style: const TextStyle(fontSize: 13, color: AppColors.sub, fontWeight: FontWeight.w600),
+
+                        // Asignado a mí: el modo lo fijó el supervisor. Si no, elijo yo.
+                        final modos = asignadoAMi ? [asignacion.modoControl] : detalle.modosHabilitados;
+                        final seleccionado =
+                            (_modoElegido != null && modos.contains(_modoElegido)) ? _modoElegido : (modos.isNotEmpty ? modos.first : null);
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (asignadoAOtro) ...[
+                              _AvisoBloqueo(
+                                'Asignado a ${asignacion.nombreAsignado ?? "otro usuario"} (todavía no lo inició). '
+                                'Como supervisor podés tomarlo vos o reasignarlo.',
+                                icono: Icons.info_outline,
                               ),
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                onPressed: _procesando ? null : _iniciarControl,
-                                child: _procesando
-                                    ? const SizedBox(
-                                        height: 20,
-                                        width: 20,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                      )
-                                    : const Text('Iniciar control'),
+                              const SizedBox(height: 16),
+                            ],
+                            _TomarControlCard(
+                              modos: modos,
+                              seleccionado: seleccionado,
+                              bloqueadoPorAsignacion: asignadoAMi,
+                              totalItems: resumen.total,
+                              procesando: _procesando,
+                              onSeleccionar: (m) => setState(() => _modoElegido = m),
+                              onTomar: () => _tomarControl(seleccionado),
+                            ),
+                            if (esSupervisor) ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: _procesando ? null : () => _asignarAOtro(detalle),
+                                icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+                                label: Text(asignacion == null ? 'Asignar a otro usuario' : 'Reasignar a otro usuario'),
                               ),
                             ],
-                          ),
+                          ],
                         );
                       }),
+                    ] else if (activo.idUsuarioControlador != miIdUsuario) ...[
+                      _AvisoBloqueo(
+                        'Este subpedido ya lo tomó ${activo.controladorNombre ?? "otro usuario"} — no podés controlarlo en simultáneo.',
+                      ),
                     ] else ...[
                       Row(
                         children: [
@@ -259,6 +308,26 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
                           onTap: () => _abrirPorProducto(activo.idPickingControl, detalle.items),
                         ),
                       ] else ...[
+                        if (activo.modoControl == null) ...[
+                          // Sesión vieja sin modo fijado (iniciada desde la web
+                          // sin asignación): se deja navegar libremente.
+                          _ModoEntryCard(
+                            icono: Icons.list_alt,
+                            titulo: 'Lista completa',
+                            subtitulo: '${resumen.pendientes} de ${resumen.total} ítem(s) pendientes',
+                            boton: 'Ver lista',
+                            onTap: () => _abrirLista(activo.idPickingControl, detalle.items),
+                          ),
+                          const SizedBox(height: 10),
+                          _ModoEntryCard(
+                            icono: Icons.inventory_2_outlined,
+                            titulo: 'Por producto',
+                            subtitulo: '${detalle.gruposPorProducto.length} producto(s)',
+                            boton: 'Ver por producto',
+                            onTap: () => _abrirPorProducto(activo.idPickingControl, detalle.items),
+                          ),
+                          const SizedBox(height: 18),
+                        ],
                         Row(
                           children: [
                             const Expanded(
@@ -287,7 +356,7 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
                   ],
                 ),
               ),
-              if (activo != null)
+              if (activo != null && activo.idUsuarioControlador == miIdUsuario)
                 SafeArea(
                   minimum: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   child: ElevatedButton(
@@ -311,6 +380,137 @@ class _PickingControlDetalleScreenState extends ConsumerState<PickingControlDeta
           );
         },
       ),
+    );
+  }
+}
+
+class _AvisoBloqueo extends StatelessWidget {
+  const _AvisoBloqueo(this.texto, {this.icono = Icons.lock_outline});
+
+  final String texto;
+  final IconData icono;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(icono, size: 18, color: AppColors.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(texto, style: const TextStyle(fontSize: 13, color: AppColors.sub, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paso 4 del flujo: tomar el control del subpedido eligiendo el modo
+/// (Lista / Por cajón / Por producto). Con asignación previa queda un solo
+/// modo (el del supervisor), sin opción de cambiarlo.
+class _TomarControlCard extends StatelessWidget {
+  const _TomarControlCard({
+    required this.modos,
+    required this.seleccionado,
+    required this.bloqueadoPorAsignacion,
+    required this.totalItems,
+    required this.procesando,
+    required this.onSeleccionar,
+    required this.onTomar,
+  });
+
+  final List<String> modos;
+  final String? seleccionado;
+  final bool bloqueadoPorAsignacion;
+  final int totalItems;
+  final bool procesando;
+  final ValueChanged<String> onSeleccionar;
+  final VoidCallback onTomar;
+
+  static const _info = {
+    'LISTA': (Icons.list_alt, 'Lista completa', 'Todos los ítems en una sola lista'),
+    'CAJON': (Icons.all_inbox_outlined, 'Por cajón', 'Cajón por cajón, escaneando cada uno'),
+    'PRODUCTO': (Icons.inventory_2_outlined, 'Por producto', 'Cada producto junto, aunque esté en varios cajones'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          bloqueadoPorAsignacion ? 'TE ASIGNARON ESTE CONTROL' : '¿CÓMO QUERÉS CONTROLAR?',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 1),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '$totalItems ítem${totalItems != 1 ? 's' : ''} listo${totalItems != 1 ? 's' : ''} para controlar',
+          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+        const SizedBox(height: 10),
+        if (modos.isEmpty)
+          const _AvisoBloqueo('No hay ningún modo de control habilitado para este almacén (Ajustes → Operaciones → Control).')
+        else
+          ...modos.map((m) {
+            final info = _info[m] ?? (Icons.help_outline, m, '');
+            final activo = m == seleccionado;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: activo ? AppColors.accentSoft : AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: bloqueadoPorAsignacion ? null : () => onSeleccionar(m),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: activo ? AppColors.accent : Colors.transparent, width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(info.$1, color: activo ? AppColors.accentDark : AppColors.muted),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(info.$2,
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.text)),
+                              if (info.$3.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(info.$3, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          activo ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                          color: activo ? AppColors.accent : AppColors.faint,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        const SizedBox(height: 8),
+        ElevatedButton(
+          onPressed: (procesando || seleccionado == null) ? null : onTomar,
+          child: procesando
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text('Tomar control'),
+        ),
+      ],
     );
   }
 }

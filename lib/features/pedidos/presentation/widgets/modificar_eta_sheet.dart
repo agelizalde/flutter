@@ -52,8 +52,11 @@ Future<bool> abrirModificarEtaSheet(
               value: fecha != null ? formatFecha(fecha!) : null,
               placeholder: 'Sin definir',
               onClear: () => setStateSheet(() => fecha = null),
-              onTap: () =>
-                  _elegirFecha(context, fecha, (v) => setStateSheet(() => fecha = v)),
+              onTap: () => _elegirFecha(
+                context,
+                fecha,
+                (v) => setStateSheet(() => fecha = v),
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -77,9 +80,7 @@ Future<bool> abrirModificarEtaSheet(
     ],
     onGuardar: () async {
       if ((fecha == null) != (hora == null)) {
-        throw Exception(
-          'Completá la fecha y la hora, o dejá las dos vacías',
-        );
+        throw Exception('Completá la fecha y la hora, o dejá las dos vacías');
       }
 
       DateTime? eta;

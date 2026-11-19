@@ -118,7 +118,21 @@ class _ConfirmarDespickeoSheetState extends ConsumerState<_ConfirmarDespickeoShe
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
+      // La tarea pudo haber quedado confirmada aunque la respuesta sea un
+      // error (ej. el ERP confirmó y falló después al refrescar el ítem):
+      // se recarga la lista igual para no dejar una tarea "fantasma" que al
+      // reintentar responde "La tarea ya fue procesada".
+      ref.invalidate(tareasDespickeoProvider);
       if (!mounted) return;
+      final yaProcesada = describeError(e).toLowerCase().contains('ya fue procesada');
+      if (yaProcesada) {
+        // Ya estaba hecha: se cierra como si se hubiera confirmado recién.
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Esa tarea ya estaba confirmada. La lista se actualizó.')),
+        );
+        return;
+      }
       setState(() {
         _error = describeError(e);
         _confirmando = false;

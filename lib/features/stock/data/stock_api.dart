@@ -61,4 +61,19 @@ class StockApi {
     final items = (res.data!['items'] as List).cast<Map<String, dynamic>>();
     return items.map(UbicacionStock.fromJson).toList();
   }
+
+  /// Ubicación de armado: qué subpedidos la ocupan. `esArmado = false` si la
+  /// ubicación no es de tipo ARMADO.
+  Future<ArmadoOcupacion> armadoOcupacion(int idUbicacion) async {
+    final res = await _dio.get<Map<String, dynamic>>('/stock/ubicaciones/$idUbicacion/armado');
+    return ArmadoOcupacion.fromJson(res.data!);
+  }
+
+  /// Contenedores y productos sueltos de un subpedido en el armado.
+  Future<ArmadoContenido> armadoContenido(int idUbicacion, int idPedidoSubpedido) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/stock/ubicaciones/$idUbicacion/armado/subpedidos/$idPedidoSubpedido',
+    );
+    return ArmadoContenido.fromJson(res.data!);
+  }
 }

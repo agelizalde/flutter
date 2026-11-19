@@ -15,6 +15,7 @@ import '../../picking_operario/application/picking_providers.dart';
 import '../../pos/application/pos_providers.dart';
 import '../../recepcion/application/recepcion_providers.dart';
 import '../application/home_providers.dart';
+import '../application/operaciones_app_providers.dart';
 import 'widgets/tarea_pendiente_card.dart';
 
 class _ModuloDeposito {
@@ -102,6 +103,7 @@ List<_ModuloDeposito> _modulosPara(
   UsuarioActual? usuario, {
   required bool tienePuntoVenta,
   required bool pickingAppHabilitado,
+  required OperacionesApp operaciones,
   required bool usandoAccesoPublico,
 }) {
   return _modulosBase
@@ -111,6 +113,9 @@ List<_ModuloDeposito> _modulosPara(
       // Picking): kill switch por almacén, independiente del permiso
       // `app.picking.ver` — ver `pickingAppHabilitadoProvider`.
       .where((m) => m.ruta != '/picking-operario' || pickingAppHabilitado)
+      // Submódulo apagado en Ajustes -> Operaciones (web) para el almacén
+      // base -> su tarjeta desaparece — ver `OperacionesApp.permiteRuta`.
+      .where((m) => operaciones.permiteRuta(m.ruta))
       // Fuera de la red de la empresa (túnel `public.`), ocultar los
       // módulos que ni siquiera llegan al backend — ver
       // `Env.usandoAccesoPublico` y `_ModuloDeposito.requiereRedInterna`.
@@ -134,6 +139,7 @@ class HomeScreen extends ConsumerWidget {
     final primerNombre = usuario?.nombreMostrar.split(' ').first;
     final tienePuntoVenta = ref.watch(tienePuntoVentaAsignadoProvider).value ?? false;
     final pickingAppHabilitado = ref.watch(pickingAppHabilitadoProvider).value ?? false;
+    final operaciones = ref.watch(operacionesAppProvider).value ?? OperacionesApp.todoHabilitado;
     final pendientes = ref.watch(pendientesHomeProvider);
     final hayNotificacionesSinLeer =
         ref.watch(misNotificacionesProvider).value?.any((n) => !n.leida) ?? false;
@@ -178,6 +184,7 @@ class HomeScreen extends ConsumerWidget {
                   usuario,
                   tienePuntoVenta: tienePuntoVenta,
                   pickingAppHabilitado: pickingAppHabilitado,
+                  operaciones: operaciones,
                   usandoAccesoPublico: usandoAccesoPublico,
                 );
                 return SliverGrid(

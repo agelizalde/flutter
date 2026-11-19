@@ -40,6 +40,25 @@ class ControlActivo {
   final String? modoControl;
 }
 
+/// Fila de `GET /picking-control/panel/controladores`.
+class ControladorApto {
+  ControladorApto({required this.idUsuario, this.username, this.nombreMostrar, required this.online});
+
+  factory ControladorApto.fromJson(Map<String, dynamic> j) => ControladorApto(
+    idUsuario: j['id_usuario'] as int,
+    username: j['username'] as String?,
+    nombreMostrar: j['nombre_mostrar'] as String?,
+    online: j['online'] == true,
+  );
+
+  final int idUsuario;
+  final String? username;
+  final String? nombreMostrar;
+  final bool online;
+
+  String get nombre => (nombreMostrar?.trim().isNotEmpty == true ? nombreMostrar : username) ?? 'Usuario #$idUsuario';
+}
+
 /// Asignación de controlador previa a iniciar la sesión (ver
 /// `picking_control_service.py::_get_asignacion_activa`). Puede existir sin
 /// que haya `ControlActivo` todavía -- alguien fue designado pero no arrancó.
@@ -411,6 +430,8 @@ class DetalleControl {
     this.asignacion,
     required this.resumen,
     required this.items,
+    this.modosHabilitados = const ['LISTA', 'CAJON', 'PRODUCTO'],
+    this.asignacionObligatoria = false,
   });
 
   factory DetalleControl.fromJson(Map<String, dynamic> j) => DetalleControl(
@@ -423,6 +444,8 @@ class DetalleControl {
         : AsignacionControl.fromJson(j['asignacion'] as Map<String, dynamic>),
     resumen: ResumenControl.fromJson(j['resumen'] as Map<String, dynamic>),
     items: (j['items'] as List? ?? []).cast<Map<String, dynamic>>().map(ItemControl.fromJson).toList(),
+    modosHabilitados: _modosDesdeConfig(j['control_config'] as Map<String, dynamic>?),
+    asignacionObligatoria: _flag((j['control_config'] as Map<String, dynamic>?)?['asignacion_obligatoria'], false),
   );
 
   final SubpedidoControlHeader subpedido;
@@ -430,6 +453,29 @@ class DetalleControl {
   final AsignacionControl? asignacion;
   final ResumenControl resumen;
   final List<ItemControl> items;
+
+  /// Modos habilitados para el almacén del subpedido (Ajustes → Operaciones
+  /// → Control), en orden LISTA/CAJON/PRODUCTO. Sin config = los 3.
+  final List<String> modosHabilitados;
+
+  /// Si el almacén exige que un supervisor asigne antes de poder iniciar.
+  final bool asignacionObligatoria;
+
+  static bool _flag(Object? v, bool porDefecto) {
+    if (v == null) return porDefecto;
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    return v.toString() == '1' || v.toString().toLowerCase() == 'true';
+  }
+
+  static List<String> _modosDesdeConfig(Map<String, dynamic>? cfg) {
+    const campos = {
+      'LISTA': 'modo_lista_habilitado',
+      'CAJON': 'modo_cajon_habilitado',
+      'PRODUCTO': 'modo_producto_habilitado',
+    };
+    return campos.entries.where((e) => _flag(cfg?[e.value], true)).map((e) => e.key).toList();
+  }
 
   /// Cajones ordenados alfabéticamente por identificador, con "SIN CAJÓN"
   /// siempre al final (mismo criterio que un cajón más: no es un caso de

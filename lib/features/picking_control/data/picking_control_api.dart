@@ -52,9 +52,42 @@ class PickingControlApi {
     return DetalleControl.fromJson(res.data!);
   }
 
-  Future<IniciarControlResultado> iniciarControl(int idPedidoSubpedido) async {
-    final res = await _dio.post<Map<String, dynamic>>('/picking-control/subpedido/$idPedidoSubpedido/iniciar');
+  /// [modoControl] = modo elegido al tomar el subpedido ('LISTA' | 'CAJON' |
+  /// 'PRODUCTO'). El backend lo ignora si había una asignación previa (manda
+  /// el modo del supervisor).
+  Future<IniciarControlResultado> iniciarControl(int idPedidoSubpedido, {String? modoControl}) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/picking-control/subpedido/$idPedidoSubpedido/iniciar',
+      data: {'modo_control': modoControl},
+    );
     return IniciarControlResultado.fromJson(res.data!);
+  }
+
+  /// Controladores aptos (permiso `control_picking.controlar`) con flag
+  /// online — `GET /picking-control/panel/controladores`.
+  Future<List<ControladorApto>> controladores({String? q}) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/picking-control/panel/controladores',
+      queryParameters: {if (q != null && q.trim().isNotEmpty) 'q': q.trim()},
+    );
+    return (res.data!['controladores'] as List? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(ControladorApto.fromJson)
+        .toList();
+  }
+
+  /// Asigna (o reasigna si [reasignar]) el control de un subpedido a un
+  /// usuario con un modo fijo. Requiere `control_picking.asignar`.
+  Future<void> asignarControlador(
+    int idPedidoSubpedido, {
+    required int idUsuario,
+    required String modoControl,
+    bool reasignar = false,
+  }) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/picking-control/subpedido/$idPedidoSubpedido/${reasignar ? 'reasignar' : 'asignar'}',
+      data: {'id_usuario_asignado': idUsuario, 'modo_control': modoControl},
+    );
   }
 
   Future<RevisarItemResultado> revisarItem({
