@@ -6,6 +6,9 @@ import '../../../app/theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/parsing.dart' show formatFechaHora, formatNumeroPy;
 import '../../auth/application/auth_controller.dart';
+import '../../expedicion/presentation/configuracion_carga_screen.dart';
+import '../../expedicion/presentation/expedicion_detalle_screen.dart';
+import '../../expedicion/presentation/remision_subpedido_screen.dart';
 import '../application/pedidos_providers.dart';
 import '../domain/pedido_models.dart';
 import 'agregar_item_subpedido_screen.dart';
@@ -85,6 +88,30 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
     // Siempre, no solo si volvió con `true`: un cambio de producto puede
     // quedar aplicado en el backend aunque la respuesta haya sido un error.
     if (mounted) ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
+  }
+
+  /// "Cargar camión": subpedido CONTROLADO → abre "Configuración de carga"
+  /// (móvil, lugar, choferes, modo). Si quedó EN_CARGA, sigue directo a la
+  /// pantalla del checklist de carga.
+  Future<void> _cargarCamion() async {
+    final nuevoEstado = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ConfiguracionCargaScreen(idPedidoSubpedido: widget.idPedidoSubpedido)),
+    );
+    if (nuevoEstado == null || !mounted) return;
+    setState(() => _estado = nuevoEstado);
+    ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
+    if (widget.idPedido != null) ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
+    if (nuevoEstado == 'EN_CARGA') await _irACarga();
+  }
+
+  Future<void> _irACarga() async {
+    final nuevoEstado = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ExpedicionDetalleScreen(idPedidoSubpedido: widget.idPedidoSubpedido)),
+    );
+    if (!mounted) return;
+    if (nuevoEstado != null) setState(() => _estado = nuevoEstado);
+    ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
+    if (widget.idPedido != null) ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
   }
 
   Future<void> _confirmar() async {
@@ -390,6 +417,17 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
         (usuario?.tienePermiso('pedidos.editar') ?? false) &&
         (usuario?.tienePermiso('pedidos.item_agregar') ?? false);
 
+    // Cargar camión: subpedido ya controlado (apto para cargar) + mismo
+    // permiso que el backend de expedición. EN_CARGA: retomar el checklist.
+    final puedeExpedir = usuario?.tienePermiso('pedidos_subpedidos.expedir') ?? false;
+    final puedeCargarCamion = puedeExpedir && _estado == 'CONTROLADO';
+    final puedeCargarPerm = usuario?.tienePermiso('pedidos_subpedidos.cargar') ?? false;
+    final puedeContinuarCarga = (puedeExpedir || puedeCargarPerm) && _estado == 'EN_CARGA';
+    // Remisión (descargar / imprimir) una vez cargado el camión.
+    final puedeRemision =
+        _estadosExpedidos.contains(_estado) &&
+        (puedeExpedir || puedeCargarPerm || (usuario?.tienePermiso('pedidos_subpedidos.entregar') ?? false));
+
     // Información solo tiene sentido cuando ya hay picking/asignación.
     final conInformacion = _estado != null && !_estadosSinInformacion.contains(_estado);
     // Puntito rojo: el subpedido tiene alguna observación.
@@ -540,7 +578,33 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: puedeConfirmar
+      bottomNavigationBar: puedeRemision && !puedeConfirmar
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RemisionSubpedidoScreen(idPedidoSubpedido: widget.idPedidoSubpedido),
+                    ),
+                  ),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 20),
+                  label: const Text('Remisión (descargar / imprimir)'),
+                ),
+              ),
+            )
+          : puedeCargarCamion || puedeContinuarCarga
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: ElevatedButton.icon(
+                  onPressed: puedeCargarCamion ? _cargarCamion : _irACarga,
+                  icon: const Icon(Icons.local_shipping_outlined, size: 20),
+                  label: Text(puedeCargarCamion ? 'Cargar camión' : 'Continuar carga del camión'),
+                ),
+              ),
+            )
+          : puedeConfirmar
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),

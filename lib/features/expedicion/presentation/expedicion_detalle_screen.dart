@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/widgets/barcode_scanner_screen.dart';
+import '../../auth/application/auth_controller.dart';
 import '../application/expedicion_providers.dart';
 import '../domain/expedicion_models.dart';
+import 'remision_subpedido_screen.dart';
 import 'widgets/devolucion_carga_tile.dart';
 
 /// Checklist de carga de un subpedido `EN_CARGA`: en modo ESCANEO, escanear
@@ -40,10 +42,21 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
     await _procesar(() => ref.read(expedicionRepositoryProvider).escanearLinea(widget.idPedidoSubpedido, linea.idLinea));
   }
 
-  /// Producto suelto sin código de barras: tocar la línea equivale a
-  /// escanearla (carga 1 unidad, mismo endpoint que el escaneo).
+  /// Producto sin cajón en modo escaneo: tocar la línea permite cargarlo a
+  /// mano (sin código de barras, código no registrado, o para no escanear N
+  /// veces). Pide la cantidad — por defecto todo lo que falta.
   Future<void> _cargarTocando(LineaCarga linea) async {
-    await _procesar(() => ref.read(expedicionRepositoryProvider).escanearLinea(widget.idPedidoSubpedido, linea.idLinea));
+    final restante = linea.cantidadObjetivo - linea.cantidadCargada;
+    final cantidad = await showDialog<double>(
+      context: context,
+      builder: (_) => _CantidadSueltaDialog(linea: linea, restante: restante),
+    );
+    if (cantidad == null || !mounted) return;
+    await _procesar(
+      () => ref
+          .read(expedicionRepositoryProvider)
+          .cargarLineaSuelta(widget.idPedidoSubpedido, linea.idLinea, cantidad: cantidad >= restante ? null : cantidad),
+    );
   }
 
   Future<void> _contar(LineaCarga linea, int delta) async {
@@ -75,7 +88,14 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
       await ref.read(expedicionRepositoryProvider).completarCarga(widget.idPedidoSubpedido);
       if (!mounted) return;
       ref.invalidate(subpedidosEnCargaProvider);
-      Navigator.of(context).pop();
+      // Carga terminada → remisión (descargar / imprimir). `result` le avisa
+      // a quien abrió esta pantalla que el subpedido ya está EN_ENTREGA.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => RemisionSubpedidoScreen(idPedidoSubpedido: widget.idPedidoSubpedido, recienCargado: true),
+        ),
+        result: 'EN_ENTREGA',
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = describeError(e));
@@ -84,9 +104,35 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
     }
   }
 
+  /// Cambia quiénes cargan (permiso de expedir) — se puede en cualquier
+  /// momento mientras dure la carga.
+  Future<void> _modificarCargadores(DetalleCarga detalle) async {
+    final repo = ref.read(expedicionRepositoryProvider);
+    final List<ChoferAsignable> disponibles;
+    try {
+      disponibles = await repo.cargadores();
+    } catch (e) {
+      if (mounted) setState(() => _error = describeError(e));
+      return;
+    }
+    if (!mounted) return;
+    final elegidos = await showDialog<Set<int>>(
+      context: context,
+      builder: (_) => _CargadoresDialog(
+        disponibles: disponibles,
+        iniciales: detalle.cargadores.map((c) => c.idUsuario).toSet(),
+      ),
+    );
+    if (elegidos == null || !mounted) return;
+    await _procesar(() => repo.actualizarCargadores(widget.idPedidoSubpedido, elegidos.toList()));
+    ref.invalidate(subpedidosEnCargaProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(detalleCargaProvider(widget.idPedidoSubpedido));
+    final puedeExpedir =
+        ref.watch(authControllerProvider).value?.tienePermiso('pedidos_subpedidos.expedir') ?? false;
     final devoluciones = ref.watch(devolucionesCargaProvider(widget.idPedidoSubpedido)).value ?? const [];
 
     return Scaffold(
@@ -99,6 +145,8 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
         data: (detalle) {
           final resumen = detalle.resumen;
           final esEscaneo = detalle.carga.modoCarga == 'ESCANEO';
+          // Solo los cargadores asignados pueden cargar (el servidor lo exige).
+          final puedoCargar = detalle.asignadoAMi;
 
           return Column(
             children: [
@@ -114,6 +162,12 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
                       const SizedBox(height: 4),
                       Text(detalle.subpedido.codigoPedido!, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                     ],
+                    const SizedBox(height: 12),
+                    _CargadoresCard(
+                      cargadores: detalle.cargadores,
+                      asignadoAMi: puedoCargar,
+                      onModificar: puedeExpedir && !_procesando ? () => _modificarCargadores(detalle) : null,
+                    ),
                     const SizedBox(height: 16),
                     if (_error != null) ...[
                       Container(
@@ -171,7 +225,7 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 1),
                           ),
                         ),
-                        if (esEscaneo)
+                        if (esEscaneo && puedoCargar)
                           TextButton.icon(
                             onPressed: _procesando ? null : () => _escanear(detalle),
                             icon: const Icon(Icons.qr_code_scanner, size: 18),
@@ -185,11 +239,11 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _LineaCargaTile(
                           linea: l,
-                          modoConteo: !esEscaneo,
+                          modoConteo: !esEscaneo && puedoCargar,
                           procesando: _procesando,
                           onIncrementar: () => _contar(l, 1),
                           onDecrementar: () => _contar(l, -1),
-                          onTocar: esEscaneo && l.cargaManual && !l.completa ? () => _cargarTocando(l) : null,
+                          onTocar: puedoCargar && esEscaneo && !l.esCajon && !l.completa ? () => _cargarTocando(l) : null,
                         ),
                       ),
                     ),
@@ -199,10 +253,16 @@ class _ExpedicionDetalleScreenState extends ConsumerState<ExpedicionDetalleScree
               SafeArea(
                 minimum: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 child: ElevatedButton(
-                  onPressed: (_procesando || resumen.pendientes > 0) ? null : _finalizarCarga,
+                  onPressed: (_procesando || resumen.pendientes > 0 || !puedoCargar) ? null : _finalizarCarga,
                   child: _procesando
                       ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(resumen.pendientes > 0 ? 'Faltan ${resumen.pendientes} línea(s) por cargar' : 'Finalizar carga'),
+                      : Text(
+                          !puedoCargar
+                              ? 'Solo los cargadores asignados pueden cargar'
+                              : resumen.pendientes > 0
+                              ? 'Faltan ${resumen.pendientes} línea(s) por cargar'
+                              : 'Finalizar carga',
+                        ),
                 ),
               ),
             ],
@@ -229,7 +289,7 @@ class _LineaCargaTile extends StatelessWidget {
   final VoidCallback onIncrementar;
   final VoidCallback onDecrementar;
 
-  /// Solo en modo ESCANEO para productos sueltos sin código de barras.
+  /// Solo en modo ESCANEO para productos sin cajón (carga manual).
   final VoidCallback? onTocar;
 
   @override
@@ -275,9 +335,9 @@ class _LineaCargaTile extends StatelessWidget {
                     ],
                     if (tocable) ...[
                       const SizedBox(height: 2),
-                      const Text(
-                        'Sin código de barras — tocá para cargar 1',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentDark),
+                      Text(
+                        linea.cargaManual ? 'Sin código de barras — tocá para cargar' : 'Escaneá o tocá para cargar a mano',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentDark),
                       ),
                     ],
                   ],
@@ -303,6 +363,163 @@ class _LineaCargaTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CantidadSueltaDialog extends StatefulWidget {
+  const _CantidadSueltaDialog({required this.linea, required this.restante});
+
+  final LineaCarga linea;
+  final double restante;
+
+  @override
+  State<_CantidadSueltaDialog> createState() => _CantidadSueltaDialogState();
+}
+
+class _CantidadSueltaDialogState extends State<_CantidadSueltaDialog> {
+  late final TextEditingController _ctrl;
+  String? _error;
+
+  static String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: _fmt(widget.restante));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _confirmar() {
+    final v = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
+    if (v == null || v <= 0) {
+      setState(() => _error = 'Ingresá una cantidad mayor a 0');
+      return;
+    }
+    if (v > widget.restante) {
+      setState(() => _error = 'Máximo ${_fmt(widget.restante)}');
+      return;
+    }
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unidad = widget.linea.unidadSimbolo ?? '';
+    return AlertDialog(
+      title: Text(widget.linea.etiqueta),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Faltan ${_fmt(widget.restante)} $unidad', style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: 'Cantidad a cargar', suffixText: unidad, errorText: _error),
+            onSubmitted: (_) => _confirmar(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        ElevatedButton(onPressed: _confirmar, child: const Text('Cargar')),
+      ],
+    );
+  }
+}
+
+/// "Quiénes cargan" + botón Modificar (solo con permiso de expedir).
+class _CargadoresCard extends StatelessWidget {
+  const _CargadoresCard({required this.cargadores, required this.asignadoAMi, this.onModificar});
+
+  final List<CargadorAsignado> cargadores;
+  final bool asignadoAMi;
+  final VoidCallback? onModificar;
+
+  @override
+  Widget build(BuildContext context) {
+    final nombres = cargadores.map((c) => c.nombre).join(', ');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: asignadoAMi ? AppColors.accentSoft : AppColors.waBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.groups_outlined, size: 20, color: asignadoAMi ? AppColors.accentDark : AppColors.waTx),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nombres.isEmpty ? 'Cargan: sin asignar' : 'Cargan: $nombres',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text),
+                ),
+                if (!asignadoAMi)
+                  const Text(
+                    'No estás asignado: solo ellos pueden cargar este camión.',
+                    style: TextStyle(fontSize: 12, color: AppColors.waTx),
+                  ),
+              ],
+            ),
+          ),
+          if (onModificar != null) TextButton(onPressed: onModificar, child: const Text('Modificar')),
+        ],
+      ),
+    );
+  }
+}
+
+class _CargadoresDialog extends StatefulWidget {
+  const _CargadoresDialog({required this.disponibles, required this.iniciales});
+
+  final List<ChoferAsignable> disponibles;
+  final Set<int> iniciales;
+
+  @override
+  State<_CargadoresDialog> createState() => _CargadoresDialogState();
+}
+
+class _CargadoresDialogState extends State<_CargadoresDialog> {
+  late final Set<int> _sel = {...widget.iniciales};
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Quiénes cargan'),
+      content: widget.disponibles.isEmpty
+          ? const Text('Nadie tiene el permiso "Cargar camiones" (Ajustes → Permisos).')
+          : SingleChildScrollView(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final u in widget.disponibles)
+                    FilterChip(
+                      label: Text(u.libre || widget.iniciales.contains(u.idUsuario) ? u.nombre : '${u.nombre} · ocupado'),
+                      selected: _sel.contains(u.idUsuario),
+                      onSelected: (v) => setState(() => v ? _sel.add(u.idUsuario) : _sel.remove(u.idUsuario)),
+                    ),
+                ],
+              ),
+            ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        ElevatedButton(
+          onPressed: _sel.isEmpty ? null : () => Navigator.of(context).pop(_sel),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

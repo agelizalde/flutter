@@ -100,7 +100,7 @@ class SubpedidoExpedicionTile extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        subpedido.responsablesNombres!,
+                        'Chofer: ${subpedido.responsablesNombres!}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: AppColors.muted),
@@ -109,6 +109,31 @@ class SubpedidoExpedicionTile extends StatelessWidget {
                   ],
                 ),
               ],
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 14,
+                    color: subpedido.asignadoAMi ? AppColors.accentDark : AppColors.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      (subpedido.cargadoresNombres ?? '').trim().isEmpty
+                          ? 'Cargan: sin asignar'
+                          : 'Cargan: ${subpedido.cargadoresNombres}${subpedido.asignadoAMi ? ' (vos)' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: subpedido.asignadoAMi ? FontWeight.w700 : FontWeight.w400,
+                        color: subpedido.asignadoAMi ? AppColors.accentDark : AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

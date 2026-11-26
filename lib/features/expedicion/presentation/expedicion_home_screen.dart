@@ -19,7 +19,11 @@ class ExpedicionHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final usuario = ref.watch(authControllerProvider).value;
-    if (usuario != null && !usuario.tienePermiso('pedidos_subpedidos.expedir')) {
+    // Cargadores (permiso `cargar`, ven solo lo que les asignaron) o
+    // supervisión (`expedir`, ven todo).
+    if (usuario != null &&
+        !usuario.tienePermiso('pedidos_subpedidos.expedir') &&
+        !usuario.tienePermiso('pedidos_subpedidos.cargar')) {
       return Scaffold(
         appBar: AppBar(
           leading: IconButton(

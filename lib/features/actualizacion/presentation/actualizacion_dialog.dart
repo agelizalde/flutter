@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -51,7 +54,14 @@ class _ActualizacionDialogState extends ConsumerState<ActualizacionDialog> {
     });
 
     try {
-      final dir = await getTemporaryDirectory();
+      // Mismo respaldo que la remisión: sin path_provider registrado, la
+      // carpeta temporal de Dart (open_filex igual la abre).
+      Directory dir;
+      try {
+        dir = await getTemporaryDirectory();
+      } on MissingPluginException {
+        dir = Directory.systemTemp;
+      }
       final path = '${dir.path}/wherehouse_update.apk';
       final url = Env.resolveStorageUrl(widget.version.archivoUrl);
       final dio = ref.read(dioClientProvider).dio;

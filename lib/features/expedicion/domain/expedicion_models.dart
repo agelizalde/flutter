@@ -17,6 +17,7 @@ class SubpedidoEnCarga {
     this.modoCarga,
     this.metodoEntrega,
     this.responsablesNombres,
+    this.cargadoresNombres,
     this.asignadoAMi = false,
     required this.totalLineas,
     required this.lineasCompletas,
@@ -37,6 +38,7 @@ class SubpedidoEnCarga {
     modoCarga: j['modo_carga'] as String?,
     metodoEntrega: j['metodo_entrega'] as String?,
     responsablesNombres: j['responsables_nombres'] as String?,
+    cargadoresNombres: j['cargadores_nombres'] as String?,
     asignadoAMi: j['asignado_a_mi'] as bool? ?? false,
     totalLineas: j['total_lineas'] as int? ?? 0,
     lineasCompletas: j['lineas_completas'] as int? ?? 0,
@@ -63,6 +65,9 @@ class SubpedidoEnCarga {
   /// Chofer(es)/responsable(s) asignados a la entrega (solo en PROPIO) —
   /// null/vacío en TERCERIZADO, donde no hay un usuario propio asignado.
   final String? responsablesNombres;
+
+  /// Quiénes cargan el camión (pueden no incluir al chofer).
+  final String? cargadoresNombres;
 
   /// true si el usuario logueado figura entre los responsables asignados a
   /// la ENTREGA de este subpedido — no filtra esta lista (cargar el camión
@@ -238,19 +243,37 @@ class LineaCarga {
 
 /// `GET /pedidos/subpedidos/{id}/carga`.
 class DetalleCarga {
-  DetalleCarga({required this.subpedido, required this.carga, required this.resumen, required this.lineas});
+  DetalleCarga({
+    required this.subpedido,
+    required this.carga,
+    required this.resumen,
+    required this.lineas,
+    this.cargadores = const [],
+    this.asignadoAMi = false,
+  });
 
   factory DetalleCarga.fromJson(Map<String, dynamic> j) => DetalleCarga(
     subpedido: SubpedidoCargaHeader.fromJson(j['subpedido'] as Map<String, dynamic>),
     carga: CargaSesion.fromJson(j['carga'] as Map<String, dynamic>),
     resumen: ResumenCarga.fromJson(j['resumen'] as Map<String, dynamic>),
     lineas: (j['lineas'] as List? ?? []).cast<Map<String, dynamic>>().map(LineaCarga.fromJson).toList(),
+    cargadores: (j['cargadores'] as List? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map((c) => CargadorAsignado(idUsuario: c['id_usuario'] as int, nombre: c['nombre'] as String? ?? ''))
+        .toList(),
+    asignadoAMi: j['asignado_a_mi'] == true,
   );
 
   final SubpedidoCargaHeader subpedido;
   final CargaSesion carga;
   final ResumenCarga resumen;
   final List<LineaCarga> lineas;
+
+  /// Quiénes cargan este camión — SOLO ellos pueden escanear/contar/finalizar.
+  final List<CargadorAsignado> cargadores;
+
+  /// Si el usuario logueado es uno de [cargadores].
+  final bool asignadoAMi;
 
   /// Busca, entre las líneas ya cargadas, la que coincide con un código
   /// escaneado — contra `identificador`/`codigo_barras` si es CAJON, o
@@ -317,4 +340,147 @@ class DevolucionCarga {
   final String estado;
   final String? ubicacionDestinoCodigo;
   final String? ubicacionDestinoNombre;
+}
+
+/// Config de Ajustes → Operaciones → Carga ya resuelta para el almacén del
+/// subpedido (`GET /pedidos/subpedidos/{id}/carga/config`, ver
+/// `carga_config_service.py`). Arranca con todo habilitado si falta un
+/// campo, mismo default que `PreparaEntregaPanel.jsx` de la web.
+class CargaConfig {
+  const CargaConfig({
+    this.asignacionHabilitada = true,
+    this.permiteEntregaEnAlmacen = true,
+    this.permiteEntregaFueraAlmacen = true,
+    this.cargaHabilitada = true,
+    this.permiteVehiculoPropio = true,
+    this.permiteAsignarChofer = true,
+    this.permiteAsignarVehiculo = true,
+    this.permiteTransportadoraTercerizada = true,
+    this.modoEscaneoHabilitado = true,
+    this.modoConteoHabilitado = true,
+  });
+
+  factory CargaConfig.fromJson(Map<String, dynamic> j) {
+    bool b(String k) => j[k] == null ? true : (j[k] == true || j[k] == 1);
+    return CargaConfig(
+      asignacionHabilitada: b('asignacion_habilitada'),
+      permiteEntregaEnAlmacen: b('permite_entrega_en_almacen'),
+      permiteEntregaFueraAlmacen: b('permite_entrega_fuera_almacen'),
+      cargaHabilitada: b('carga_habilitada'),
+      permiteVehiculoPropio: b('permite_vehiculo_propio'),
+      permiteAsignarChofer: b('permite_asignar_chofer'),
+      permiteAsignarVehiculo: b('permite_asignar_vehiculo'),
+      permiteTransportadoraTercerizada: b('permite_transportadora_tercerizada'),
+      modoEscaneoHabilitado: b('modo_escaneo_habilitado'),
+      modoConteoHabilitado: b('modo_conteo_habilitado'),
+    );
+  }
+
+  final bool asignacionHabilitada;
+  final bool permiteEntregaEnAlmacen;
+  final bool permiteEntregaFueraAlmacen;
+  final bool cargaHabilitada;
+  final bool permiteVehiculoPropio;
+  final bool permiteAsignarChofer;
+  final bool permiteAsignarVehiculo;
+  final bool permiteTransportadoraTercerizada;
+  final bool modoEscaneoHabilitado;
+  final bool modoConteoHabilitado;
+
+  /// Métodos de entrega disponibles, en el mismo orden que la web.
+  List<String> get metodosDisponibles => [
+    if (permiteEntregaEnAlmacen) 'RETIRO_ALMACEN',
+    if (permiteEntregaFueraAlmacen && permiteVehiculoPropio) 'PROPIO',
+    if (permiteEntregaFueraAlmacen && permiteTransportadoraTercerizada) 'TERCERIZADO',
+  ];
+}
+
+/// Usuario con rol CHOFER (`GET /pedidos/subpedidos/panel/choferes`).
+/// `libre` = no está asignado a otro subpedido EN_CARGA/EN_ENTREGA.
+class ChoferAsignable {
+  ChoferAsignable({required this.idUsuario, required this.nombre, required this.libre});
+
+  factory ChoferAsignable.fromJson(Map<String, dynamic> j) {
+    final nombre = (j['nombre_mostrar'] as String?)?.trim();
+    return ChoferAsignable(
+      idUsuario: j['id_usuario'] as int,
+      nombre: nombre != null && nombre.isNotEmpty ? nombre : (j['username'] as String? ?? '#${j['id_usuario']}'),
+      libre: j['libre'] != false,
+    );
+  }
+
+  final int idUsuario;
+  final String nombre;
+  final bool libre;
+}
+
+/// Datos actuales/sugeridos de entrega de un subpedido
+/// (`GET /pedidos/subpedidos/{id}/expedicion`, bloque `entrega`) — para
+/// precargar "Configuración de carga" con lo que ya trae el pedido.
+class ExpedicionEntregaActual {
+  ExpedicionEntregaActual({
+    this.metodoEntrega,
+    this.idLugar,
+    this.lugarNombre,
+    this.idVehiculo,
+    this.vehiculoNombre,
+    this.vehiculoPatente,
+    this.transportadoraNombre,
+    this.transportadoraGuia,
+    this.idsResponsables = const [],
+  });
+
+  factory ExpedicionEntregaActual.fromJson(Map<String, dynamic> j) {
+    final e = (j['entrega'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final propioLugar = e['id_lugar_entrega'] as int?;
+    final propioVehiculo = e['id_vehiculo_entrega'] as int?;
+    return ExpedicionEntregaActual(
+      metodoEntrega: e['metodo_entrega'] as String?,
+      idLugar: propioLugar ?? e['id_lugar_entrega_pedido'] as int?,
+      lugarNombre: propioLugar != null ? e['lugar_entrega_nombre'] as String? : e['lugar_entrega_pedido_nombre'] as String?,
+      idVehiculo: propioVehiculo ?? e['id_vehiculo_entrega_pedido'] as int?,
+      vehiculoNombre: propioVehiculo != null ? e['vehiculo_nombre'] as String? : e['vehiculo_pedido_nombre'] as String?,
+      vehiculoPatente: propioVehiculo != null ? e['vehiculo_patente'] as String? : e['vehiculo_pedido_patente'] as String?,
+      transportadoraNombre: e['transportadora_nombre'] as String?,
+      transportadoraGuia: e['transportadora_guia'] as String?,
+      idsResponsables: ((e['responsables'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((r) => r['id_usuario'])
+          .whereType<int>()
+          .toList(),
+    );
+  }
+
+  final String? metodoEntrega;
+  final int? idLugar;
+  final String? lugarNombre;
+  final int? idVehiculo;
+  final String? vehiculoNombre;
+  final String? vehiculoPatente;
+  final String? transportadoraNombre;
+  final String? transportadoraGuia;
+  final List<int> idsResponsables;
+}
+
+/// Cargador ya asignado a una carga (`GET /carga`, bloque `cargadores`).
+class CargadorAsignado {
+  const CargadorAsignado({required this.idUsuario, required this.nombre});
+
+  final int idUsuario;
+  final String nombre;
+}
+
+/// Impresora de Ajustes → Sistema → Impresoras, para mandar la remisión.
+class ImpresoraRemision {
+  ImpresoraRemision({required this.idImpresora, required this.nombre, this.ip});
+
+  factory ImpresoraRemision.fromJson(Map<String, dynamic> j) => ImpresoraRemision(
+    idImpresora: j['id_impresora'] as int,
+    nombre: j['nombre'] as String? ?? '',
+    ip: j['ip'] as String?,
+  );
+
+  final int idImpresora;
+  final String nombre;
+  final String? ip;
 }
