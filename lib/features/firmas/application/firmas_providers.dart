@@ -114,7 +114,16 @@ final ocDetalleProvider = FutureProvider.autoDispose.family<OcDetalle, int>((ref
 /// al tocar un ítem del detalle de la OC, para decidir si aprobar o
 /// rechazar la firma.
 final ocUltimasComprasProvider = FutureProvider.autoDispose.family<List<OcUltimaCompra>, int>((ref, idProducto) {
-  return ref.watch(ocDetalleRepositoryProvider).ultimasCompras(idProducto);
+  // 5 en vez de 4: el popup excluye la OC que se está firmando (si ya
+  // figura como APROBADO) y muestra las 4 anteriores.
+  return ref.watch(ocDetalleRepositoryProvider).ultimasCompras(idProducto, limit: 5);
+});
+
+/// Compras de los últimos 2 meses de un producto — alimenta el gráfico de
+/// variación de precio del mismo popup (igual que `OCPrecioHistorialModal`
+/// en la web: `limit 50, meses 2`).
+final ocComprasDosMesesProvider = FutureProvider.autoDispose.family<List<OcUltimaCompra>, int>((ref, idProducto) {
+  return ref.watch(ocDetalleRepositoryProvider).ultimasCompras(idProducto, limit: 50, meses: 2);
 });
 
 /// Detalle de una diferencia de peso (header + ítems) para una solicitud

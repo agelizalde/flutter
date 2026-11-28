@@ -36,6 +36,30 @@ import '../features/expedicion/presentation/expedicion_detalle_screen.dart';
 import '../features/expedicion/presentation/expedicion_home_screen.dart';
 import '../features/firmas/presentation/firma_solicitud_detalle_screen.dart';
 import '../features/firmas/presentation/firmas_pendientes_screen.dart';
+import '../features/gerencia/domain/gerencia_areas_models.dart';
+import '../features/gerencia/presentation/compras/orden_compra_screen.dart';
+import '../features/gerencia/presentation/compras/ordenes_compra_screen.dart';
+import '../features/gerencia/presentation/compras/proveedor_screen.dart';
+import '../features/gerencia/presentation/compras/proveedores_screen.dart';
+import '../features/gerencia/presentation/gerencia_area_screen.dart';
+import '../features/gerencia/presentation/administracion/administracion_listas.dart';
+import '../features/gerencia/presentation/administracion/gerencia_administracion_screen.dart';
+import '../features/gerencia/presentation/deposito/mermas_screen.dart';
+import '../features/gerencia/presentation/deposito/recepciones_screen.dart';
+import '../features/gerencia/presentation/deposito/zonas_screen.dart';
+import '../features/gerencia/presentation/gerencia_compras_screen.dart';
+import '../features/gerencia/presentation/gerencia_deposito_screen.dart';
+import '../features/gerencia/presentation/gerencia_personal_screen.dart';
+import '../features/gerencia/presentation/gerencia_inicio_screen.dart';
+import '../features/gerencia/presentation/gerencia_ventas_screen.dart';
+import '../features/gerencia/presentation/listas_precio_screen.dart';
+import '../features/gerencia/presentation/subpedido_detalle_screen.dart';
+import '../features/gerencia/presentation/tabs/pedidos_tab.dart';
+import '../features/gerencia/presentation/tabs/presupuestos_tab.dart';
+import '../features/gerencia/presentation/tabs/productos_tab.dart';
+import '../features/gerencia/presentation/pedido_detalle_screen.dart';
+import '../features/gerencia/presentation/presupuesto_detalle_screen.dart';
+import '../features/gerencia/presentation/producto_historial_screen.dart';
 import '../features/oc_borrador/presentation/oc_borrador_screen.dart';
 import '../features/oc_simple/presentation/oc_simple_screen.dart';
 import '../features/pos/presentation/pos_screen.dart';
@@ -175,6 +199,186 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/',
                 builder: (context, state) => const DebugScreenTag(label: 'Home', child: HomeScreen()),
+                // Gerencia vive DENTRO de la rama Home a propósito: así la
+                // barra inferior de la app (Inicio/Pedidos/Escanear/...)
+                // sigue visible en todo el módulo.
+                routes: [
+                  GoRoute(
+                    path: 'gerencia',
+                    builder: (context, state) =>
+                        const DebugScreenTag(label: 'Gerencia · Inicio', child: GerenciaInicioScreen()),
+                    routes: [
+                      GoRoute(
+                        path: 'ventas/presupuestos',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Presupuestos', child: PresupuestosTab()),
+                      ),
+                      GoRoute(
+                        path: 'ventas/pedidos',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Pedidos', child: PedidosTab()),
+                      ),
+                      GoRoute(
+                        path: 'ventas/listas-precio',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Listas de precios', child: GerenciaListasPrecioScreen()),
+                      ),
+                      GoRoute(
+                        path: 'lista-precio/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Lista de precios',
+                          child: GerenciaListaPrecioScreen(idLista: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'productos',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Productos',
+                          child: ProductosTab(tabInicial: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'compras/ordenes',
+                        builder: (context, state) {
+                          final q = state.uri.queryParameters;
+                          final idProv = int.tryParse(q['proveedor'] ?? '');
+                          return DebugScreenTag(
+                            label: 'Gerencia · Órdenes de compra',
+                            child: OrdenesCompraScreen(
+                              proveedorInicial: idProv == null ? null : (id: idProv, nombre: q['nombre'] ?? 'Proveedor'),
+                            ),
+                          );
+                        },
+                      ),
+                      GoRoute(
+                        path: 'compras/proveedores',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Proveedores', child: ProveedoresScreen()),
+                      ),
+                      GoRoute(
+                        path: 'orden-compra/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Orden de compra',
+                          child: GerenciaOrdenCompraScreen(idOc: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'proveedor/:id/productos',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Productos del proveedor',
+                          child: GerenciaProveedorProductosScreen(
+                            idProveedor: int.parse(state.pathParameters['id']!),
+                            nombre: state.uri.queryParameters['nombre'],
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'proveedor/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Proveedor',
+                          child: GerenciaProveedorScreen(idProveedor: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'deposito/recepciones',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Recepciones', child: RecepcionesScreen()),
+                      ),
+                      GoRoute(
+                        path: 'deposito/mermas',
+                        builder: (context, state) => const DebugScreenTag(label: 'Gerencia · Mermas', child: MermasScreen()),
+                      ),
+                      GoRoute(
+                        path: 'deposito/zonas',
+                        builder: (context, state) =>
+                            const DebugScreenTag(label: 'Gerencia · Zonas y ubicaciones', child: ZonasScreen()),
+                      ),
+                      GoRoute(
+                        path: 'deposito/zona/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Zona',
+                          child: ZonaScreen(idZona: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'administracion/compras',
+                        builder: (context, state) => const DebugScreenTag(label: 'Gerencia · F. Compras', child: AdmComprasScreen()),
+                      ),
+                      GoRoute(
+                        path: 'administracion/facturacion',
+                        builder: (context, state) => const DebugScreenTag(label: 'Gerencia · Facturación', child: AdmFacturacionScreen()),
+                      ),
+                      GoRoute(
+                        path: 'administracion/pagos',
+                        builder: (context, state) => const DebugScreenTag(label: 'Gerencia · Pagos', child: AdmPagosScreen()),
+                      ),
+                      GoRoute(
+                        path: 'administracion/cobros',
+                        builder: (context, state) => const DebugScreenTag(label: 'Gerencia · Cobros', child: AdmCobrosScreen()),
+                      ),
+                      GoRoute(
+                        path: 'presupuesto/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Presupuesto',
+                          child: GerenciaPresupuestoScreen(idPresupuesto: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'pedido/:id/subpedido/:sid',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Subpedido',
+                          child: GerenciaSubpedidoScreen(
+                            idPedido: int.parse(state.pathParameters['id']!),
+                            idSubpedido: int.parse(state.pathParameters['sid']!),
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'pedido/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Pedido',
+                          child: GerenciaPedidoScreen(idPedido: int.parse(state.pathParameters['id']!)),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'producto/:id',
+                        builder: (context, state) => DebugScreenTag(
+                          label: 'Gerencia · Historial de producto',
+                          child: GerenciaProductoScreen(
+                            idProducto: int.parse(state.pathParameters['id']!),
+                            tabInicial: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+                          ),
+                        ),
+                      ),
+                      // Portada de cada área — va última para que los
+                      // segmentos fijos de arriba no se lean como un área.
+                      GoRoute(
+                        path: ':area',
+                        builder: (context, state) {
+                          final area = GerenciaArea.desde(state.pathParameters['area']!) ?? GerenciaArea.ventas;
+                          // Ventas tiene su propia pantalla (estilo glass de su tarjeta).
+                          if (area == GerenciaArea.ventas) {
+                            return const DebugScreenTag(label: 'Gerencia · Ventas', child: GerenciaVentasScreen());
+                          }
+                          // Compras también (beige, tarjeta naranja de 30 días).
+                          if (area == GerenciaArea.administracion) {
+                            return const DebugScreenTag(label: 'Gerencia · Administración', child: GerenciaAdministracionScreen());
+                          }
+                          if (area == GerenciaArea.deposito) {
+                            return const DebugScreenTag(label: 'Gerencia · Depósito', child: GerenciaDepositoScreen());
+                          }
+                          if (area == GerenciaArea.rrhh) {
+                            return const DebugScreenTag(label: 'Gerencia · Personal', child: GerenciaPersonalScreen());
+                          }
+                          if (area == GerenciaArea.compras) {
+                            return const DebugScreenTag(label: 'Gerencia · Compras', child: GerenciaComprasScreen());
+                          }
+                          return DebugScreenTag(label: 'Gerencia · ${area.titulo}', child: GerenciaAreaScreen(area: area));
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

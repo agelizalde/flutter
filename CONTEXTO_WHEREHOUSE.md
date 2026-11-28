@@ -532,3 +532,45 @@ El usuario compartió un ZPL real que ya usa en producción — distinto de lo r
 | 4 | ✅ Recepción (solo manual) + Traslados |
 | 5 | Expedición (post definición backend) + Generación de pedidos |
 | 6 | ✅ Producción (flujo core — ver §12f); resto de módulos del depósito (mermas, ajustes de stock, informes, etc.) |
+
+## 12g. MÓDULO GERENCIA (implementado 2026-11-27, solo lectura)
+
+Tarjeta "Gerencia" en el Home (`app.gerencia.ver`) → `/gerencia` abre una **experiencia propia a pantalla completa** (fuera del `WherehouseShell`): cabeceras azul-noche con acento esmeralda (`GColors` en `features/gerencia/presentation/gerencia_ui.dart`), barra inferior oscura de 4 pestañas (Inicio / Presupuestos / Pedidos / Productos) manejada con `IndexedStack` local, y la "X" de cada cabecera vuelve a la app. Detalles: `/gerencia/presupuesto/:id`, `/gerencia/pedido/:id`, `/gerencia/producto/:id` (pestañas Compras / Stock / Movimientos).
+
+Backend propio `GET /gerencia/app/*` (`new21-3/back-app/endpoints/modules/gerencia/app/`), todo bajo **un solo permiso `gerencia_app.ver`** (el gerente no necesita presupuestos.ver/stock.ver/etc.). Reusa servicios existentes: `presupuesto_get`/`presupuesto_items_view`/`presupuesto_historia_view`, `detalle_pedido` de gerencia/ventas (radiografía completa del pedido), `comparador_precios_list` de compras/informes (OC APROBADO/CERRADO) y `stock_resumen_producto`/`stock_existencias`. Propios: listado de pedidos (monto + estados de subpedidos, filtro por estado de subpedido y período), búsqueda de productos (nombre/código/SKU/código de barras exacto) y movimientos con ubicaciones/lote/usuario. Migración: `gerencia/app/migracion_permiso_gerencia_app.sql` (crea ambos permisos, solo ADMIN).
+
+`/api/gerencia/` NO está en el allowlist de `public.` (nginx) → la tarjeta tiene `requiereRedInterna: true`. Si se quiere usar fuera de la oficina, abrir ese prefijo en `nginx.conf` y pasar la tarjeta a `false`.
+
+### Gerencia v2: hub por áreas dentro del shell (2026-11-27)
+- **Ya NO es pantalla completa con barra propia**: todas las rutas `/gerencia/...` son sub-rutas de `/` (rama Home del `StatefulShellRoute`), así se mantiene la barra inferior de la app. Se borraron `gerencia_home_screen.dart` y `tabs/inicio_tab.dart`.
+- `/gerencia` = `GerenciaInicioScreen`: grilla bento (Ventas grande + Compras/Personal + Depósito/Mantenimiento), cada bloque con KPI principal y mini gráfico (`GMiniBarras`/`GMiniLinea` en `gerencia_ui.dart`). Datos: `GET /gerencia/app/hub`.
+- `/gerencia/:area` (ventas|compras|rrhh|deposito|mantenimiento) = `GerenciaAreaScreen`: cabecera del color del área (`GPaleta.<area>`, `GHeader(colores:)`), KPIs + gráfico grande, y accesos/listas del área. Datos: `GET /gerencia/app/areas/{area}` (`gerencia_app_areas.py`). La ruta `:area` va última entre las hijas de `gerencia` para no tapar `ventas/presupuestos`, `ventas/pedidos`, `productos`, `presupuesto/:id`, `pedido/:id`, `producto/:id`.
+- `/gerencia/productos?tab=0|1` y `/gerencia/producto/:id?tab=` abren el historial en Compras o Stock según se entre desde Compras o Depósito. Ambas pantallas en estilo beige (2026-11-27): cabecera producto + GrillaDatos + selector Compras/Stock/Movimientos; cada OC, lote y movimiento abre su hoja beige (`mostrarHojaBeige`); ⋮ Datos técnicos.
+- Ojo backend: con `DBTx`, `DATE_FORMAT(x, '%%Y-%%m')` devolvió el literal `%Y-%m` (agrupaba todo en un período) — se usa `CONCAT(YEAR(x), '-', LPAD(MONTH(x), 2, '0'))`. El informe web Compras → Evolución (`compras/informes/informes_ver.py`) usa el patrón roto, pendiente revisar.
+
+- Tarjeta Depósito del hub = `DepositoCard` (`widgets/deposito_card.dart`): verde, recepciones por día de 30 días (`serie_dias` del área deposito).
+- Tarjeta Personal del hub = `PersonalCard` (`widgets/personal_card.dart`): violeta, sin gráfico, trabajadores activos (no dados de baja).
+- Tarjeta Compras del hub = `ComprasCard` (`widgets/compras_card.dart`), estilo de la de Ventas en naranja: OC de los últimos 7 días + línea de OC por día (`serie_dias` del hub, por fecha de creación, sin anuladas).
+
+### Gerencia · Administración (2026-11-28)
+- En el hub, la tarjeta Mantenimiento se reemplazó por Administración (`AdministracionCard`, gris, por cobrar / por pagar, sin gráfico). Mantenimiento sigue accesible por ruta pero no está en el mosaico.
+- `/gerencia/administracion` = `GerenciaAdministracionScreen`: accesos F. Compras (`/gerencia/administracion/compras`), Facturación (`/facturacion`), Pagos (`/pagos`), Cobros (`/cobros`). Backend `gerencia_app_administracion.py` (`/gerencia/app/administracion/*`).
+- Listas nuevas usan `widgets/lista_paginada_beige.dart` (`ListaPaginadaBeige<T>`, `PastillaFechas`, `PastillaOpcion`).
+
+### Gerencia · Depósito (2026-11-28)
+- `/gerencia/deposito` = `GerenciaDepositoScreen` (beige, tarjeta verde de recepciones): accesos Productos (`/gerencia/productos?tab=1`), Recepciones (`/gerencia/deposito/recepciones`), Mermas (`/gerencia/deposito/mermas`), Zonas y ubicaciones (`/gerencia/deposito/zonas` → `/gerencia/deposito/zona/:id`), más lotes vencidos/por vencer.
+- Backend `gerencia_app_deposito.py` (`/gerencia/app/deposito/*`). Mermas = rechazo en control + ajustes de rotura/vencimiento/consumo interno/faltante de conteo, valorizadas a costo de lote.
+
+### Gerencia · Personal (2026-11-28)
+- `/gerencia/rrhh` = `GerenciaPersonalScreen` (beige, violeta): `PersonalSerieCard` con activos por día + vacaciones/ausentes (30 días, tocar un día muestra nombres) y lista de trabajadores con filtros Estado/Departamento/Cargo → ficha en hoja.
+- Backend `gerencia_app_personal.py`: `serie_personal_30d` en `/areas/rrhh`, `GET /gerencia/app/personal/trabajadores` (+`/{id}`).
+
+### Gerencia · Compras (2026-11-28)
+- `/gerencia/compras` = `GerenciaComprasScreen` (beige, mismo esquema que Ventas): `ComprasCard` con OC por día de 30 días (`serie_30d`), accesos Órdenes de compra → `/gerencia/compras/ordenes` y Proveedores → `/gerencia/compras/proveedores`, y OC que esperan firma.
+- Proveedor (`/gerencia/proveedor/:id`): datos centrales, opciones Lista de productos (`/gerencia/proveedor/:id/productos`) / Lista de OC / Condiciones comerciales, y OC abiertas por recibir.
+- OC ⋮ Proceso: `GET /gerencia/app/ordenes-compra/{id}/proceso` (6 etapas con usuario/fecha/respaldos) + `/facturas/{idf}/archivo` para abrir la factura (`compras/oc_proceso_hoja.dart`).
+- Backend `gerencia_app_compras.py`: `GET /gerencia/app/ordenes-compra` (+`/{id}`), `/proveedores` (+`/{id}`). Detalles: `/gerencia/orden-compra/:id`, `/gerencia/proveedor/:id` (pantallas en `presentation/compras/`).
+
+### Gerencia · Ventas + Listas de precio (2026-11-27)
+- `/gerencia/ventas` ya no usa `GerenciaAreaScreen`: tiene pantalla propia `GerenciaVentasScreen` en el estilo de la tarjeta de Ventas del hub (fondo azul profundo + vidrio sutil). Arriba `VentasCard` (extraída a `presentation/widgets/ventas_card.dart`, la usa también el hub) y 3 accesos de vidrio: Pedidos → `/gerencia/ventas/pedidos`, Presupuestos → `/gerencia/ventas/presupuestos`, Listas de precios → `/gerencia/ventas/listas-precio`; al final los subpedidos atrasados.
+- Listas de precio: `GET /gerencia/app/listas-precio?q&vigencia=VIGENTE|POR_VENCER|VENCIDA|INACTIVA` y `/listas-precio/{id}` (`gerencia_app_listas.py`). Vigencia calculada (POR_VENCER = vence en ≤ 7 días). Detalle con último costo (última OC APROBADO/CERRADO, `LEFT JOIN LATERAL`, requiere MySQL ≥ 8.0.14) y margen comparando ambos SIN IVA, solo si la unidad de la OC coincide. Pantallas `GerenciaListasPrecioScreen` / `GerenciaListaPrecioScreen` (`/gerencia/lista-precio/:id`).

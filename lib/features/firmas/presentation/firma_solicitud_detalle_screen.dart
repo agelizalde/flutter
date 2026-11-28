@@ -11,6 +11,7 @@ import '../domain/oc_detalle.dart';
 import '../domain/oc_diferencia_peso_detalle.dart';
 import '../domain/oc_exceso_cantidad_detalle.dart';
 import '../domain/op_detalle.dart';
+import 'precio_historial_dialog.dart';
 
 /// Detalle de una solicitud de firma (monto/regla/motivo, más aprobar/
 /// rechazar si está PENDIENTE) — equivalente mobile de `SolicitudDetail.jsx`
@@ -531,49 +532,12 @@ class _OrdenPagoCard extends ConsumerWidget {
   final FirmaSolicitud solicitud;
 
   void _mostrarUltimosPrecios(BuildContext context, OpDetalleItem item) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(item.productoNombre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final async = ref.watch(ocUltimasComprasProvider(item.idProducto));
-              return async.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (e, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(describeError(e), style: const TextStyle(color: AppColors.erTx)),
-                ),
-                data: (compras) {
-                  if (compras.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Sin compras previas registradas.', style: TextStyle(color: AppColors.muted)),
-                    );
-                  }
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < compras.length; i++) ...[
-                        _FilaUltimaCompra(compra: compras[i]),
-                        if (i != compras.length - 1) const Divider(height: 20, color: AppColors.border),
-                      ],
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cerrar')),
-        ],
-      ),
+    mostrarHistorialPrecios(
+      context,
+      idProducto: item.idProducto,
+      productoNombre: item.productoNombre,
+      precioActual: item.precioUnitario,
+      etiquetaActual: 'Precio en esta OP',
     );
   }
 
@@ -1217,49 +1181,13 @@ class _OrdenCompraCard extends ConsumerWidget {
   final FirmaSolicitud solicitud;
 
   void _mostrarUltimosPrecios(BuildContext context, OcDetalleItem item) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(item.productoNombre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final async = ref.watch(ocUltimasComprasProvider(item.idProducto));
-              return async.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (e, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(describeError(e), style: const TextStyle(color: AppColors.erTx)),
-                ),
-                data: (compras) {
-                  if (compras.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Sin compras previas registradas.', style: TextStyle(color: AppColors.muted)),
-                    );
-                  }
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < compras.length; i++) ...[
-                        _FilaUltimaCompra(compra: compras[i]),
-                        if (i != compras.length - 1) const Divider(height: 20, color: AppColors.border),
-                      ],
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cerrar')),
-        ],
-      ),
+    mostrarHistorialPrecios(
+      context,
+      idProducto: item.idProducto,
+      productoNombre: item.productoNombre,
+      precioActual: item.precioUnitario,
+      etiquetaActual: 'Precio en esta OC',
+      idOcActual: solicitud.idDocumento,
     );
   }
 
@@ -1375,37 +1303,6 @@ class _OcItemTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _FilaUltimaCompra extends StatelessWidget {
-  const _FilaUltimaCompra({required this.compra});
-
-  final OcUltimaCompra compra;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                formatFecha(compra.fechaEmision),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text),
-              ),
-              const SizedBox(height: 2),
-              Text(compra.proveedorNombre, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            ],
-          ),
-        ),
-        Text(
-          _formatMonto(compra.precioUnitario, compra.monedaSimbolo),
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.text),
-        ),
-      ],
     );
   }
 }

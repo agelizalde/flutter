@@ -22,10 +22,10 @@ class OcDetalleApi {
     return OcDetalle.fromJson(res.data!['data'] as Map<String, dynamic>);
   }
 
-  Future<List<OcUltimaCompra>> ultimasCompras(int idProducto, {int limit = 4}) async {
+  Future<List<OcUltimaCompra>> ultimasCompras(int idProducto, {int limit = 4, int? meses}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/compras/oc/ultimas-compras',
-      queryParameters: {'id_producto': idProducto, 'limit': limit},
+      queryParameters: {'id_producto': idProducto, 'limit': limit, 'meses': ?meses},
     );
     return (res.data!['items'] as List? ?? []).cast<Map<String, dynamic>>().map(OcUltimaCompra.fromJson).toList();
   }

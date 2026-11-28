@@ -8,6 +8,6 @@ class OcDetalleRepository {
 
   Future<OcDetalle> getOc(int idOc) => _api.getOc(idOc);
 
-  Future<List<OcUltimaCompra>> ultimasCompras(int idProducto, {int limit = 4}) =>
-      _api.ultimasCompras(idProducto, limit: limit);
+  Future<List<OcUltimaCompra>> ultimasCompras(int idProducto, {int limit = 4, int? meses}) =>
+      _api.ultimasCompras(idProducto, limit: limit, meses: meses);
 }

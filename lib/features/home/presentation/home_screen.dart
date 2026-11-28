@@ -97,6 +97,10 @@ const _modulosBase = [
   // la web).
   _ModuloDeposito('Punto de venta', 'Vender de mostrador', Icons.point_of_sale_outlined, '/pos', Color(0xFF059669), 'app.pos.ver'),
   _ModuloDeposito('Mantenimiento', 'Vehículos y mantenimientos', Icons.build_outlined, '/vehiculos', Color(0xFF64748B), 'app.vehiculos.ver'),
+  // Abre su propia experiencia a pantalla completa (ver `GerenciaHomeScreen`).
+  // Los endpoints `/gerencia/app/*` exigen además `gerencia_app.ver`, y
+  // `/api/gerencia/` no está en el allowlist de `public.` → red interna.
+  _ModuloDeposito('Gerencia', 'Presupuestos, pedidos y productos', Icons.insights_outlined, '/gerencia', Color(0xFF0F766E), 'app.gerencia.ver'),
 ];
 
 List<_ModuloDeposito> _modulosPara(
