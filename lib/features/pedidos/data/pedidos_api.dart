@@ -98,12 +98,14 @@ class PedidosApi {
         'id_unidad': idUnidadNueva,
         // Se fija lo que pidió el cliente, así sigue viéndose después del cambio
         // aunque el producto nuevo no esté en su diccionario.
-        'nombre_producto_cliente': item.productoClienteFinal ?? item.productoNombre,
+        'nombre_producto_cliente':
+            item.productoClienteFinal ?? item.productoNombre,
         'nombre_unidad_cliente': item.unidadClienteFinal ?? item.unidadNombre,
       },
     );
     final despickeos = (res.data?['despickeos'] as List?)?.length ?? 0;
-    final devoluciones = (res.data?['devoluciones_carga'] as List?)?.length ?? 0;
+    final devoluciones =
+        (res.data?['devoluciones_carga'] as List?)?.length ?? 0;
     return (
       idItemNuevo: res.data?['id_pedido_subpedido_item'] as int?,
       tareas: despickeos + devoluciones,
@@ -112,7 +114,10 @@ class PedidosApi {
 
   /// Cambia la cantidad de un ítem (`.../cambiar-cantidad`). Devuelve cuántas
   /// tareas de reacomodo (despickeo/devolución) generó una reducción.
-  Future<int> cambiarCantidadItem({required SubpedidoItemResumen item, required double cantidad}) async {
+  Future<int> cambiarCantidadItem({
+    required SubpedidoItemResumen item,
+    required double cantidad,
+  }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/pedidos/subpedidos/${item.idPedidoSubpedido}/items/${item.idPedidoSubpedidoItem}/cambiar-cantidad',
       data: {'cantidad': cantidad},
@@ -120,7 +125,10 @@ class PedidosApi {
     return res.data?['tareas_reacomodo'] as int? ?? 0;
   }
 
-  Future<FaltanteItem> faltanteItem(int idPedidoSubpedido, int idPedidoSubpedidoItem) async {
+  Future<FaltanteItem> faltanteItem(
+    int idPedidoSubpedido,
+    int idPedidoSubpedidoItem,
+  ) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/pedidos/subpedidos/$idPedidoSubpedido/items/$idPedidoSubpedidoItem/faltante',
     );
@@ -149,7 +157,10 @@ class PedidosApi {
 
   /// ⋮ Compra externa: [cantidad] (como mucho lo que falta pickear) pasa a
   /// compra externa. Devuelve true si se marcó el ítem entero.
-  Future<bool> compraExternaCantidad(SubpedidoItemResumen item, double cantidad) async {
+  Future<bool> compraExternaCantidad(
+    SubpedidoItemResumen item,
+    double cantidad,
+  ) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/pedidos/subpedidos/${item.idPedidoSubpedido}/items/${item.idPedidoSubpedidoItem}/compra-externa',
       data: {'cantidad': cantidad},
@@ -190,22 +201,33 @@ class PedidosApi {
         'id_producto': idProducto,
         'id_unidad': idUnidad,
         'cantidad': cantidad,
-        'observacion': (observacion?.trim().isEmpty ?? true) ? null : observacion!.trim(),
+        'observacion': (observacion?.trim().isEmpty ?? true)
+            ? null
+            : observacion!.trim(),
       },
     );
   }
 
   Future<SubpedidoInfo> subpedidoInfo(int idPedidoSubpedido) async {
-    final res = await _dio.get<Map<String, dynamic>>('/pedidos/subpedidos/$idPedidoSubpedido/informacion');
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/pedidos/subpedidos/$idPedidoSubpedido/informacion',
+    );
     return SubpedidoInfo.fromJson(res.data!);
   }
 
-  Future<SubpedidoObservaciones> subpedidoObservaciones(int idPedidoSubpedido) async {
-    final res = await _dio.get<Map<String, dynamic>>('/pedidos/subpedidos/$idPedidoSubpedido/observaciones');
+  Future<SubpedidoObservaciones> subpedidoObservaciones(
+    int idPedidoSubpedido,
+  ) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/pedidos/subpedidos/$idPedidoSubpedido/observaciones',
+    );
     return SubpedidoObservaciones.fromJson(res.data!);
   }
 
-  Future<SubpedidoObservaciones> crearObservacionSubpedido(int idPedidoSubpedido, String nota) async {
+  Future<SubpedidoObservaciones> crearObservacionSubpedido(
+    int idPedidoSubpedido,
+    String nota,
+  ) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/pedidos/subpedidos/$idPedidoSubpedido/observaciones',
       data: {'nota': nota},
@@ -214,7 +236,9 @@ class PedidosApi {
   }
 
   Future<ObsGlobalesItem> obsGlobalesItem(int idPedidoSubpedidoItem) async {
-    final res = await _dio.get<Map<String, dynamic>>('/pedidos/items/$idPedidoSubpedidoItem/observaciones-globales');
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/pedidos/items/$idPedidoSubpedidoItem/observaciones-globales',
+    );
     return ObsGlobalesItem.fromJson(res.data!);
   }
 
@@ -232,7 +256,9 @@ class PedidosApi {
   }
 
   Future<ItemSeguimiento> seguimientoItem(int idPedidoSubpedidoItem) async {
-    final res = await _dio.get<Map<String, dynamic>>('/pedidos/items/$idPedidoSubpedidoItem/seguimiento');
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/pedidos/items/$idPedidoSubpedidoItem/seguimiento',
+    );
     return ItemSeguimiento.fromJson(res.data!);
   }
 
@@ -465,15 +491,23 @@ class PedidosApi {
   /// depósito solo permite cargar subpedidos a partir de una de estas, no
   /// crearlos en blanco (a diferencia de `ModalNuevoSubpedido.jsx` en la
   /// web, que también deja elegir un tipo suelto y cargar ítems a mano).
+  ///
+  /// `filtrarSucursal` (contexto de un pedido): los del cliente + los de
+  /// `idClienteSucursal`, nunca los de otras sucursales; sin sucursal, solo
+  /// los del cliente. Sin el flag vienen todos.
   Future<List<PedidoEstandarResumen>> estandaresDeCliente(
     int idCliente, {
     String? q,
+    int? idClienteSucursal,
+    bool filtrarSucursal = false,
   }) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/pedidos/estandar',
       queryParameters: {
         'id_cliente': idCliente,
         if (q != null && q.isNotEmpty) 'q': q,
+        if (filtrarSucursal) 'filtrar_sucursal': true,
+        if (idClienteSucursal != null) 'id_cliente_sucursal': idClienteSucursal,
       },
     );
     final items = (res.data!['items'] as List).cast<Map<String, dynamic>>();

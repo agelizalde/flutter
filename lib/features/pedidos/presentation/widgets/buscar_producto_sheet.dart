@@ -14,7 +14,8 @@ class BuscarProductoSheet extends ConsumerStatefulWidget {
   const BuscarProductoSheet({super.key});
 
   @override
-  ConsumerState<BuscarProductoSheet> createState() => _BuscarProductoSheetState();
+  ConsumerState<BuscarProductoSheet> createState() =>
+      _BuscarProductoSheetState();
 }
 
 class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
@@ -31,7 +32,10 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
 
   void _onChanged(String q) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () => _buscar(q.trim()));
+    _debounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _buscar(q.trim()),
+    );
   }
 
   Future<void> _buscar(String q) async {
@@ -44,7 +48,9 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
       _error = null;
     });
     try {
-      final r = await ref.read(productosApiProvider).buscar(q: q, manejaStock: null);
+      final r = await ref
+          .read(productosApiProvider)
+          .buscar(q: q, manejaStock: null);
       if (!mounted) return;
       setState(() => _resultados = r);
     } catch (e) {
@@ -58,7 +64,9 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.8,
         child: Column(
@@ -69,14 +77,20 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
                 margin: const EdgeInsets.only(top: 10, bottom: 6),
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: AppColors.faint, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(
+                  color: AppColors.faint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: TextField(
                 autofocus: true,
-                decoration: const InputDecoration(hintText: 'Buscar producto', prefixIcon: Icon(Icons.search)),
+                decoration: const InputDecoration(
+                  hintText: 'Buscar producto',
+                  prefixIcon: Icon(Icons.search),
+                ),
                 onChanged: _onChanged,
               ),
             ),
@@ -84,7 +98,10 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text(_error!, style: const TextStyle(color: AppColors.erTx)),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.erTx),
+                ),
               ),
             Expanded(
               child: ListView.builder(
@@ -94,10 +111,22 @@ class _BuscarProductoSheetState extends ConsumerState<BuscarProductoSheet> {
                   return ListTile(
                     leading: const CircleAvatar(
                       backgroundColor: AppColors.accentSoft,
-                      child: Icon(Icons.inventory_2_outlined, color: AppColors.accentDark, size: 20),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: AppColors.accentDark,
+                        size: 20,
+                      ),
                     ),
-                    title: Text(p.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text([p.codigoInterno, p.unidadSimbolo].where((s) => s.isNotEmpty).join(' · ')),
+                    title: Text(
+                      p.nombre,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      [
+                        p.codigoInterno,
+                        p.unidadSimbolo,
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                    ),
                     onTap: () => Navigator.of(context).pop(p),
                   );
                 },

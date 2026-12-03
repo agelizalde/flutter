@@ -6,7 +6,7 @@ import '../domain/picking_models.dart';
 /// `picking_operario_service.py::CompletarTareaIn` — el cajón ya NO se manda
 /// acá, se resuelve server-side del `id_contenedor_activo` de la sesión).
 class CompletarTareaIn {
-  CompletarTareaIn({required this.idSesion, required this.cantidadPickeada, this.codigoBarra});
+  CompletarTareaIn({required this.idSesion, required this.cantidadPickeada, this.codigoBarra, this.observacion});
 
   final int idSesion;
   final double cantidadPickeada;
@@ -18,9 +18,42 @@ class CompletarTareaIn {
   /// producto tiene algún código activo cargado.
   final String? codigoBarra;
 
+  /// Nota libre opcional del picker sobre este pickeo
+  /// (`picking_items.observacion`, máx. 500).
+  final String? observacion;
+
   Map<String, dynamic> toJson() => {
     'id_sesion': idSesion,
     'cantidad_pickeada': cantidadPickeada,
+    if (codigoBarra != null) 'codigo_barra': codigoBarra,
+    if (observacion != null && observacion!.trim().isNotEmpty) 'observacion': observacion!.trim(),
+  };
+}
+
+/// Payload de `POST /picking-operario/tarea/{id}/reportar-problema` (ver
+/// `picking_operario_service.py::ReportarProblemaIn`).
+class ReportarProblemaIn {
+  ReportarProblemaIn({
+    required this.idSesion,
+    required this.motivo,
+    required this.cantidadEncontrada,
+    this.observacion,
+    this.codigoBarra,
+  });
+
+  final int idSesion;
+  final MotivoIncidencia motivo;
+
+  /// Lo pickeado en buen estado (0 = nada); tiene que ser menor a lo asignado.
+  final double cantidadEncontrada;
+  final String? observacion;
+  final String? codigoBarra;
+
+  Map<String, dynamic> toJson() => {
+    'id_sesion': idSesion,
+    'motivo': motivo.codigo,
+    'cantidad_encontrada': cantidadEncontrada,
+    if (observacion != null && observacion!.trim().isNotEmpty) 'observacion': observacion!.trim(),
     if (codigoBarra != null) 'codigo_barra': codigoBarra,
   };
 }
@@ -124,6 +157,20 @@ class PickingApi {
   }) async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/picking-operario/tarea/$idStockReservaDetalle/completar',
+      data: payload.toJson(),
+    );
+    return CompletarTareaResultado.fromJson(res.data!);
+  }
+
+  /// "Reportar problema": no había nada / había menos / dañado / vencido.
+  /// Pickea lo que haya en buen estado, pide control de stock de la
+  /// ubicación y busca el resto en otras ubicaciones.
+  Future<CompletarTareaResultado> reportarProblema({
+    required int idStockReservaDetalle,
+    required ReportarProblemaIn payload,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/picking-operario/tarea/$idStockReservaDetalle/reportar-problema',
       data: payload.toJson(),
     );
     return CompletarTareaResultado.fromJson(res.data!);

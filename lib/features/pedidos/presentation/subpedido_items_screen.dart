@@ -52,7 +52,8 @@ class SubpedidoItemsScreen extends ConsumerStatefulWidget {
   final int? rowVersion;
 
   @override
-  ConsumerState<SubpedidoItemsScreen> createState() => _SubpedidoItemsScreenState();
+  ConsumerState<SubpedidoItemsScreen> createState() =>
+      _SubpedidoItemsScreenState();
 }
 
 class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
@@ -69,7 +70,14 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 
   /// Mismos estados en que la web ofrece "Cargar desde Excel"
   /// (ESTADOS_PERMITEN_EXCEL en subpedido_excel_app_service.py).
-  static const _estadosPermitenExcel = {'BORRADOR', 'CONFIRMADO', 'PICKING', 'CONTROL', 'CONTROLADO', 'EN_CARGA'};
+  static const _estadosPermitenExcel = {
+    'BORRADOR',
+    'CONFIRMADO',
+    'PICKING',
+    'CONTROL',
+    'CONTROLADO',
+    'EN_CARGA',
+  };
 
   @override
   void dispose() {
@@ -82,12 +90,14 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
   Future<void> _abrirDetalleItem(SubpedidoItemResumen item) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => SubpedidoItemDetalleScreen(item: item, estadoSubpedido: _estado),
+        builder: (_) =>
+            SubpedidoItemDetalleScreen(item: item, estadoSubpedido: _estado),
       ),
     );
     // Siempre, no solo si volvió con `true`: un cambio de producto puede
     // quedar aplicado en el backend aunque la respuesta haya sido un error.
-    if (mounted) ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
+    if (mounted)
+      ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
   }
 
   /// "Cargar camión": subpedido CONTROLADO → abre "Configuración de carga"
@@ -95,23 +105,33 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
   /// pantalla del checklist de carga.
   Future<void> _cargarCamion() async {
     final nuevoEstado = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => ConfiguracionCargaScreen(idPedidoSubpedido: widget.idPedidoSubpedido)),
+      MaterialPageRoute(
+        builder: (_) => ConfiguracionCargaScreen(
+          idPedidoSubpedido: widget.idPedidoSubpedido,
+        ),
+      ),
     );
     if (nuevoEstado == null || !mounted) return;
     setState(() => _estado = nuevoEstado);
     ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
-    if (widget.idPedido != null) ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
+    if (widget.idPedido != null)
+      ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
     if (nuevoEstado == 'EN_CARGA') await _irACarga();
   }
 
   Future<void> _irACarga() async {
     final nuevoEstado = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => ExpedicionDetalleScreen(idPedidoSubpedido: widget.idPedidoSubpedido)),
+      MaterialPageRoute(
+        builder: (_) => ExpedicionDetalleScreen(
+          idPedidoSubpedido: widget.idPedidoSubpedido,
+        ),
+      ),
     );
     if (!mounted) return;
     if (nuevoEstado != null) setState(() => _estado = nuevoEstado);
     ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
-    if (widget.idPedido != null) ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
+    if (widget.idPedido != null)
+      ref.invalidate(pedidoSubpedidosProvider(widget.idPedido!));
   }
 
   Future<void> _confirmar() async {
@@ -125,8 +145,14 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
           '¿Confirmar?',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Confirmar')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirmar'),
+          ),
         ],
       ),
     );
@@ -176,7 +202,9 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(e))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(e))));
     } finally {
       if (mounted) setState(() => _confirmando = false);
     }
@@ -192,18 +220,20 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
       archivo = await FilePicker.pickFile();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('No se pudo abrir el selector: ${describeError(e)}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo abrir el selector: ${describeError(e)}'),
+        ),
+      );
       return;
     }
     if (archivo == null || !mounted) return;
 
     final ext = (archivo.extension ?? '').toLowerCase();
     if (ext != 'xlsx' && ext != 'xlsm') {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Elegí un archivo Excel (.xlsx o .xlsm)')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Elegí un archivo Excel (.xlsx o .xlsm)')),
+      );
       return;
     }
 
@@ -212,15 +242,27 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
       final bytes = await archivo.readAsBytes();
       await ref
           .read(pedidosRepositoryProvider)
-          .subirExcelSubpedido(idPedidoSubpedido: widget.idPedidoSubpedido, bytes: bytes, nombreArchivo: archivo.name);
+          .subirExcelSubpedido(
+            idPedidoSubpedido: widget.idPedidoSubpedido,
+            bytes: bytes,
+            nombreArchivo: archivo.name,
+          );
       if (!mounted) return;
-      ref.invalidate(subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido));
+      ref.invalidate(
+        subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Excel "${archivo.name}" adjuntado. Se carga desde la PC al abrir el subpedido.')),
+        SnackBar(
+          content: Text(
+            'Excel "${archivo.name}" adjuntado. Se carga desde la PC al abrir el subpedido.',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(e))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(e))));
     } finally {
       if (mounted) setState(() => _subiendoExcel = false);
     }
@@ -230,20 +272,36 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 
   /// Estados en que `.../items/agregar` acepta un ítem nuevo (hasta EN_CARGA;
   /// CONTROL/CONTROLADO bloqueados en el backend por ahora).
-  static const _estadosAgregarItem = {'BORRADOR', 'CONFIRMADO', 'PICKING', 'EN_CARGA'};
+  static const _estadosAgregarItem = {
+    'BORRADOR',
+    'CONFIRMADO',
+    'PICKING',
+    'EN_CARGA',
+  };
 
   /// Estados en los que todavía no hay picking ni asignación: ⋮ → Información
   /// no se ofrece.
   static const _estadosSinInformacion = {'BORRADOR', 'CONFIRMADO', 'ANULADO'};
 
   /// Estados en los que la app ofrece anular con `pedidos.editar`.
-  static const _estadosAnulables = {'BORRADOR', 'CONFIRMADO', 'PICKING', 'CONTROL', 'EN_CARGA'};
+  static const _estadosAnulables = {
+    'BORRADOR',
+    'CONFIRMADO',
+    'PICKING',
+    'CONTROL',
+    'EN_CARGA',
+  };
 
   /// Ya expedido: la mercadería salió. El backend no devuelve stock y, si
   /// hay productos que manejan stock, exige además `pedidos.anular_expedido`
   /// (ver `ESTADOS_EXPEDIDOS` en subpedido_confirmacion_anulacion_reac.py).
   /// La app solo lo ofrece a quien tiene ese permiso.
-  static const _estadosExpedidos = {'EN_ENTREGA', 'ENTREGADO', 'PEND_FACTURAR', 'FACTURADO'};
+  static const _estadosExpedidos = {
+    'EN_ENTREGA',
+    'ENTREGADO',
+    'PEND_FACTURAR',
+    'FACTURADO',
+  };
   static const _permisoAnularExpedido = 'pedidos.anular_expedido';
 
   /// Estados donde ya pudo haber producto retirado de su ubicación.
@@ -285,7 +343,9 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
         }
       }
       if (version == null) {
-        throw StateError('No se pudo leer la versión del subpedido. Volvé atrás y reintentá.');
+        throw StateError(
+          'No se pudo leer la versión del subpedido. Volvé atrás y reintentá.',
+        );
       }
 
       final resultado = await repo.anularSubpedido(
@@ -303,18 +363,22 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
       ref.invalidate(pedidosSeguimientoProvider);
 
       final partes = <String>[
-        resultado.pedidoAnulado ? 'Subpedido eliminado — el pedido quedó anulado' : 'Subpedido eliminado',
+        resultado.pedidoAnulado
+            ? 'Subpedido eliminado — el pedido quedó anulado'
+            : 'Subpedido eliminado',
         if (resultado.productosReacomodados > 0)
           '${resultado.productosReacomodados} producto${resultado.productosReacomodados != 1 ? 's' : ''} '
               'a reacomodo',
       ];
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(partes.join(' · '))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(partes.join(' · '))));
       Navigator.of(context).maybePop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e is StateError ? e.message : describeError(e))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is StateError ? e.message : describeError(e))),
+      );
     } finally {
       if (mounted) setState(() => _anulando = false);
     }
@@ -331,8 +395,14 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
           'desde la PC.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Eliminar')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Eliminar'),
+          ),
         ],
       ),
     );
@@ -340,13 +410,21 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 
     setState(() => _eliminandoExcel = true);
     try {
-      await ref.read(pedidosRepositoryProvider).eliminarExcelSubpedido(excel.id);
+      await ref
+          .read(pedidosRepositoryProvider)
+          .eliminarExcelSubpedido(excel.id);
       if (!mounted) return;
-      ref.invalidate(subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Excel eliminado')));
+      ref.invalidate(
+        subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido),
+      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Excel eliminado')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(e))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(e))));
     } finally {
       if (mounted) setState(() => _eliminandoExcel = false);
     }
@@ -354,10 +432,17 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 
   /// Carga en ESTE subpedido los productos de un estándar del cliente.
   Future<void> _cargarDesdeEstandar(int idCliente) async {
+    final idSucursal = widget.idPedido == null
+        ? null
+        : ref
+              .read(pedidoInfoProvider(widget.idPedido!))
+              .value
+              ?.idClienteSucursal;
     final cargados = await abrirCargarEstandarEnSubpedidoSheet(
       context,
       ref.read(pedidosRepositoryProvider),
       idCliente: idCliente,
+      idClienteSucursal: idSucursal,
       idPedidoSubpedido: widget.idPedidoSubpedido,
       tipoNombreActual: widget.tipoNombre,
     );
@@ -389,22 +474,31 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
     // Cargar ítems = mismo permiso que el alta de ítems en el back
     // (`POST /pedidos/items` pide pedidos.crear).
     final puedeCargarItems = usuario?.tienePermiso('pedidos.crear') ?? false;
-    final puedeAdjuntarExcel = puedeCargarItems && _estadosPermitenExcel.contains(_estado);
+    final puedeAdjuntarExcel =
+        puedeCargarItems && _estadosPermitenExcel.contains(_estado);
     final sinItems = async.value?.isEmpty ?? false;
     // El estándar se carga solo en BORRADOR (ver
     // estandar_cargar_en_subpedido); necesita el cliente del pedido.
-    final idCliente = widget.idPedido == null ? null : ref.watch(pedidoInfoProvider(widget.idPedido!)).value?.idCliente;
-    final puedeCargarEstandar = puedeCargarItems && _estado == 'BORRADOR' && idCliente != null;
+    final idCliente = widget.idPedido == null
+        ? null
+        : ref.watch(pedidoInfoProvider(widget.idPedido!)).value?.idCliente;
+    final puedeCargarEstandar =
+        puedeCargarItems && _estado == 'BORRADOR' && idCliente != null;
     // Anular = `pedidos.editar`, igual que el backend y la web.
     // Ya expedido: además el permiso especial.
     final puedeEditarPedidos = usuario?.tienePermiso('pedidos.editar') ?? false;
     final puedeAnular =
         puedeEditarPedidos &&
         (_estadosAnulables.contains(_estado) ||
-            (_estadosExpedidos.contains(_estado) && (usuario?.tienePermiso(_permisoAnularExpedido) ?? false)));
+            (_estadosExpedidos.contains(_estado) &&
+                (usuario?.tienePermiso(_permisoAnularExpedido) ?? false)));
 
     final excelsPendientes = puedeAdjuntarExcel
-        ? ref.watch(subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido)).value ??
+        ? ref
+                  .watch(
+                    subpedidoExcelsPendientesProvider(widget.idPedidoSubpedido),
+                  )
+                  .value ??
               const <SubpedidoExcelAdjunto>[]
         : const <SubpedidoExcelAdjunto>[];
 
@@ -419,19 +513,31 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 
     // Cargar camión: subpedido ya controlado (apto para cargar) + mismo
     // permiso que el backend de expedición. EN_CARGA: retomar el checklist.
-    final puedeExpedir = usuario?.tienePermiso('pedidos_subpedidos.expedir') ?? false;
+    final puedeExpedir =
+        usuario?.tienePermiso('pedidos_subpedidos.expedir') ?? false;
     final puedeCargarCamion = puedeExpedir && _estado == 'CONTROLADO';
-    final puedeCargarPerm = usuario?.tienePermiso('pedidos_subpedidos.cargar') ?? false;
-    final puedeContinuarCarga = (puedeExpedir || puedeCargarPerm) && _estado == 'EN_CARGA';
+    final puedeCargarPerm =
+        usuario?.tienePermiso('pedidos_subpedidos.cargar') ?? false;
+    final puedeContinuarCarga =
+        (puedeExpedir || puedeCargarPerm) && _estado == 'EN_CARGA';
     // Remisión (descargar / imprimir) una vez cargado el camión.
     final puedeRemision =
         _estadosExpedidos.contains(_estado) &&
-        (puedeExpedir || puedeCargarPerm || (usuario?.tienePermiso('pedidos_subpedidos.entregar') ?? false));
+        (puedeExpedir ||
+            puedeCargarPerm ||
+            (usuario?.tienePermiso('pedidos_subpedidos.entregar') ?? false));
 
     // Información solo tiene sentido cuando ya hay picking/asignación.
-    final conInformacion = _estado != null && !_estadosSinInformacion.contains(_estado);
+    final conInformacion =
+        _estado != null && !_estadosSinInformacion.contains(_estado);
     // Puntito rojo: el subpedido tiene alguna observación.
-    final tieneObs = (ref.watch(subpedidoObservacionesProvider(widget.idPedidoSubpedido)).value?.total ?? 0) > 0;
+    final tieneObs =
+        (ref
+                .watch(subpedidoObservacionesProvider(widget.idPedidoSubpedido))
+                .value
+                ?.total ??
+            0) >
+        0;
 
     return Scaffold(
       appBar: AppBar(
@@ -445,16 +551,26 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
           if (_subiendoExcel || _anulando)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
             ),
           PopupMenuButton<String>(
-            icon: tieneObs ? const _ConPuntoRojo(child: Icon(Icons.more_vert)) : const Icon(Icons.more_vert),
+            icon: tieneObs
+                ? const _ConPuntoRojo(child: Icon(Icons.more_vert))
+                : const Icon(Icons.more_vert),
             onSelected: (valor) {
               if (valor == 'informacion') {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        SubpedidoInfoScreen(idPedidoSubpedido: widget.idPedidoSubpedido, titulo: widget.tipoNombre),
+                    builder: (_) => SubpedidoInfoScreen(
+                      idPedidoSubpedido: widget.idPedidoSubpedido,
+                      titulo: widget.tipoNombre,
+                    ),
                   ),
                 );
                 return;
@@ -471,7 +587,12 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                     )
                     .then((_) {
                       // Puede haber dejado una nota: refresca el puntito rojo.
-                      if (mounted) ref.invalidate(subpedidoObservacionesProvider(widget.idPedidoSubpedido));
+                      if (mounted)
+                        ref.invalidate(
+                          subpedidoObservacionesProvider(
+                            widget.idPedidoSubpedido,
+                          ),
+                        );
                     });
                 return;
               }
@@ -498,7 +619,9 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                 _anularSubpedido();
                 return;
               }
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Próximamente')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Próximamente')));
             },
             itemBuilder: (context) => [
               if (puedeAgregarItem) ...[
@@ -506,11 +629,18 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                   value: 'agregar',
                   child: Row(
                     children: [
-                      Icon(Icons.add_circle_outline, size: 20, color: AppColors.accentDark),
+                      Icon(
+                        Icons.add_circle_outline,
+                        size: 20,
+                        color: AppColors.accentDark,
+                      ),
                       SizedBox(width: 10),
                       Text(
                         'Agregar ítem',
-                        style: TextStyle(color: AppColors.accentDark, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: AppColors.accentDark,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -532,11 +662,18 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                 value: 'observaciones',
                 child: Row(
                   children: [
-                    const Icon(Icons.chat_bubble_outline, size: 20, color: AppColors.sub),
+                    const Icon(
+                      Icons.chat_bubble_outline,
+                      size: 20,
+                      color: AppColors.sub,
+                    ),
                     const SizedBox(width: 10),
                     tieneObs
                         ? const _ConPuntoRojo(
-                            child: Padding(padding: EdgeInsets.only(right: 8), child: Text('Observaciones')),
+                            child: Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: Text('Observaciones'),
+                            ),
                           )
                         : const Text('Observaciones'),
                   ],
@@ -546,8 +683,15 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
               if (!tieneItems) ...[
                 const PopupMenuDivider(),
                 if (puedeAdjuntarExcel)
-                  PopupMenuItem(value: 'excel', enabled: !_subiendoExcel, child: const Text('Adjuntar Excel')),
-                const PopupMenuItem(value: 'descargar', child: Text('Descargar')),
+                  PopupMenuItem(
+                    value: 'excel',
+                    enabled: !_subiendoExcel,
+                    child: const Text('Adjuntar Excel'),
+                  ),
+                const PopupMenuItem(
+                  value: 'descargar',
+                  child: Text('Descargar'),
+                ),
               ],
               if (puedeAnular) ...[
                 const PopupMenuDivider(),
@@ -556,9 +700,16 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                   enabled: !_anulando,
                   child: const Row(
                     children: [
-                      Icon(Icons.delete_outline, size: 20, color: AppColors.erTx),
+                      Icon(
+                        Icons.delete_outline,
+                        size: 20,
+                        color: AppColors.erTx,
+                      ),
                       SizedBox(width: 10),
-                      Text('Eliminar subpedido', style: TextStyle(color: AppColors.erTx)),
+                      Text(
+                        'Eliminar subpedido',
+                        style: TextStyle(color: AppColors.erTx),
+                      ),
                     ],
                   ),
                 ),
@@ -585,7 +736,9 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => RemisionSubpedidoScreen(idPedidoSubpedido: widget.idPedidoSubpedido),
+                      builder: (_) => RemisionSubpedidoScreen(
+                        idPedidoSubpedido: widget.idPedidoSubpedido,
+                      ),
                     ),
                   ),
                   icon: const Icon(Icons.receipt_long_outlined, size: 20),
@@ -600,7 +753,11 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                 child: ElevatedButton.icon(
                   onPressed: puedeCargarCamion ? _cargarCamion : _irACarga,
                   icon: const Icon(Icons.local_shipping_outlined, size: 20),
-                  label: Text(puedeCargarCamion ? 'Cargar camión' : 'Continuar carga del camión'),
+                  label: Text(
+                    puedeCargarCamion
+                        ? 'Cargar camión'
+                        : 'Continuar carga del camión',
+                  ),
                 ),
               ),
             )
@@ -614,10 +771,15 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.check_circle_outline, size: 20),
-                  label: Text(_confirmando ? 'Confirmando...' : 'Confirmar subpedido'),
+                  label: Text(
+                    _confirmando ? 'Confirmando...' : 'Confirmar subpedido',
+                  ),
                 ),
               ),
             )
@@ -633,8 +795,12 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
               child: TextField(
                 controller: _busquedaController,
-                onChanged: (v) => setState(() => _busqueda = v.trim().toLowerCase()),
-                decoration: const InputDecoration(hintText: 'Buscar producto...', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) =>
+                    setState(() => _busqueda = v.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                  hintText: 'Buscar producto...',
+                  prefixIcon: Icon(Icons.search),
+                ),
               ),
             ),
           Expanded(
@@ -656,9 +822,17 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                     : items
                           .where(
                             (i) =>
-                                i.productoNombre.toLowerCase().contains(_busqueda) ||
-                                (i.codigoInterno?.toLowerCase().contains(_busqueda) ?? false) ||
-                                (i.productoClienteFinal?.toLowerCase().contains(_busqueda) ?? false),
+                                i.productoNombre.toLowerCase().contains(
+                                  _busqueda,
+                                ) ||
+                                (i.codigoInterno?.toLowerCase().contains(
+                                      _busqueda,
+                                    ) ??
+                                    false) ||
+                                (i.productoClienteFinal?.toLowerCase().contains(
+                                      _busqueda,
+                                    ) ??
+                                    false),
                           )
                           .toList();
 
@@ -679,14 +853,19 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                     excelYaAdjuntado: excelsPendientes.isNotEmpty,
                     subiendoExcel: _subiendoExcel,
                     onSubirExcel: puedeAdjuntarExcel ? _adjuntarExcel : null,
-                    onCargarEstandar: puedeCargarEstandar ? () => _cargarDesdeEstandar(idCliente) : null,
+                    onCargarEstandar: puedeCargarEstandar
+                        ? () => _cargarDesdeEstandar(idCliente)
+                        : null,
                   );
                 }
                 if (filtrados.isEmpty) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('Sin resultados', style: TextStyle(color: AppColors.muted)),
+                      child: Text(
+                        'Sin resultados',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
                     ),
                   );
                 }
@@ -695,7 +874,8 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   itemCount: filas.length,
                   // Un agregado va pegado a su principal (menos espacio).
-                  separatorBuilder: (_, i) => SizedBox(height: filas[i + 1].hijo ? 6 : 10),
+                  separatorBuilder: (_, i) =>
+                      SizedBox(height: filas[i + 1].hijo ? 6 : 10),
                   itemBuilder: (context, i) => _ItemTile(
                     item: filas[i].item,
                     hijo: filas[i].hijo,
@@ -715,7 +895,9 @@ class _SubpedidoItemsScreenState extends ConsumerState<SubpedidoItemsScreen> {
 /// salieron de él (reemplazo / compra externa de lo que faltaba). Si el
 /// principal no está en la lista (filtrado por la búsqueda o dado de baja),
 /// el agregado se muestra suelto en su lugar.
-List<({SubpedidoItemResumen item, bool hijo})> _ordenarConVinculos(List<SubpedidoItemResumen> items) {
+List<({SubpedidoItemResumen item, bool hijo})> _ordenarConVinculos(
+  List<SubpedidoItemResumen> items,
+) {
   final ids = {for (final i in items) i.idPedidoSubpedidoItem};
   final hijosDe = <int, List<SubpedidoItemResumen>>{};
   for (final i in items) {
@@ -729,7 +911,8 @@ List<({SubpedidoItemResumen item, bool hijo})> _ordenarConVinculos(List<Subpedid
     final esHijo = i.idItemOrigen != null && ids.contains(i.idItemOrigen);
     if (esHijo) continue;
     resultado.add((item: i, hijo: false));
-    for (final h in hijosDe[i.idPedidoSubpedidoItem] ?? const <SubpedidoItemResumen>[]) {
+    for (final h
+        in hijosDe[i.idPedidoSubpedidoItem] ?? const <SubpedidoItemResumen>[]) {
       resultado.add((item: h, hijo: true));
     }
   }
@@ -794,8 +977,16 @@ class _ItemTile extends StatelessWidget {
   static const _amarilloBorde = Color(0xFFF4D35E);
   static const _amarilloTexto = Color(0xFF854D0E);
 
-  static const _estiloNuestro = TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text);
-  static const _estiloCliente = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.muted);
+  static const _estiloNuestro = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
+  );
+  static const _estiloCliente = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: AppColors.muted,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -806,7 +997,9 @@ class _ItemTile extends StatelessWidget {
 
     // Línea del cliente: solo si dice algo distinto a lo nuestro.
     final base = item.productoClienteFinal;
-    final productoCliente = base == null ? null : (item.marcaCliente != null ? '$base - ${item.marcaCliente}' : base);
+    final productoCliente = base == null
+        ? null
+        : (item.marcaCliente != null ? '$base - ${item.marcaCliente}' : base);
     final unidadCliente = item.unidadClienteFinal ?? unidad;
     final mostrarCliente =
         productoCliente != null &&
@@ -818,11 +1011,17 @@ class _ItemTile extends StatelessWidget {
     // Colores según de dónde salió el ítem.
     final esReemplazo = item.tipoVinculo == 'REEMPLAZO';
     final esCompraExterna = item.compraExterna;
-    final Color fondo = esReemplazo ? _naranjaFondo : (esCompraExterna ? _amarilloFondo : Colors.white);
-    final Color? borde = esReemplazo ? _naranjaBorde : (esCompraExterna ? _amarilloBorde : null);
+    final Color fondo = esReemplazo
+        ? _naranjaFondo
+        : (esCompraExterna ? _amarilloFondo : Colors.white);
+    final Color? borde = esReemplazo
+        ? _naranjaBorde
+        : (esCompraExterna ? _amarilloBorde : null);
     final String? etiquetaVinculo = !hijo
         ? (esCompraExterna ? 'Compra externa' : null)
-        : (esReemplazo ? 'Reemplazo de lo que faltaba' : (esCompraExterna ? 'Compra externa de lo que faltaba' : null));
+        : (esReemplazo
+              ? 'Reemplazo de lo que faltaba'
+              : (esCompraExterna ? 'Compra externa de lo que faltaba' : null));
     final Color colorVinculo = esReemplazo ? _naranjaTexto : _amarilloTexto;
 
     final tarjeta = Material(
@@ -844,7 +1043,10 @@ class _ItemTile extends StatelessWidget {
               left: 0,
               top: 0,
               bottom: 0,
-              child: Container(width: 4, color: visual.fg.withValues(alpha: 0.55)),
+              child: Container(
+                width: 4,
+                color: visual.fg.withValues(alpha: 0.55),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
@@ -855,7 +1057,9 @@ class _ItemTile extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          esReemplazo ? Icons.find_replace : Icons.shopping_cart_outlined,
+                          esReemplazo
+                              ? Icons.find_replace
+                              : Icons.shopping_cart_outlined,
                           size: 14,
                           color: colorVinculo,
                         ),
@@ -874,8 +1078,13 @@ class _ItemTile extends StatelessWidget {
                     const SizedBox(height: 6),
                   ],
                   Table(
-                    columnWidths: const {0: FlexColumnWidth(), 1: IntrinsicColumnWidth(), 2: IntrinsicColumnWidth()},
-                    defaultVerticalAlignment: TableCellVerticalAlignment.baseline,
+                    columnWidths: const {
+                      0: FlexColumnWidth(),
+                      1: IntrinsicColumnWidth(),
+                      2: IntrinsicColumnWidth(),
+                    },
+                    defaultVerticalAlignment:
+                        TableCellVerticalAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       TableRow(
@@ -886,12 +1095,21 @@ class _ItemTile extends StatelessWidget {
                             child: Text(
                               cantidad,
                               textAlign: TextAlign.right,
-                              style: _estiloNuestro.copyWith(fontSize: 16, fontWeight: FontWeight.w800),
+                              style: _estiloNuestro.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                           Padding(
                             padding: const EdgeInsets.only(left: 4),
-                            child: Text(unidad, style: const TextStyle(fontSize: 13, color: AppColors.sub)),
+                            child: Text(
+                              unidad,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.sub,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -907,7 +1125,11 @@ class _ItemTile extends StatelessWidget {
                                       alignment: PlaceholderAlignment.middle,
                                       child: Padding(
                                         padding: EdgeInsets.only(right: 4),
-                                        child: Icon(Icons.person_outline, size: 14, color: AppColors.faint),
+                                        child: Icon(
+                                          Icons.person_outline,
+                                          size: 14,
+                                          color: AppColors.faint,
+                                        ),
                                       ),
                                     ),
                                     TextSpan(text: productoCliente),
@@ -916,7 +1138,11 @@ class _ItemTile extends StatelessWidget {
                                         alignment: PlaceholderAlignment.middle,
                                         child: Padding(
                                           padding: EdgeInsets.only(left: 5),
-                                          child: Icon(Icons.sticky_note_2_outlined, size: 14, color: AppColors.waTx),
+                                          child: Icon(
+                                            Icons.sticky_note_2_outlined,
+                                            size: 14,
+                                            color: AppColors.waTx,
+                                          ),
                                         ),
                                       ),
                                   ],
@@ -929,12 +1155,20 @@ class _ItemTile extends StatelessWidget {
                               child: Text(
                                 cantidad,
                                 textAlign: TextAlign.right,
-                                style: _estiloCliente.copyWith(fontWeight: FontWeight.w700),
+                                style: _estiloCliente.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                             Padding(
                               padding: const EdgeInsets.only(left: 4, top: 4),
-                              child: Text(unidadCliente, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                              child: Text(
+                                unidadCliente,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.muted,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -946,19 +1180,31 @@ class _ItemTile extends StatelessWidget {
                       _EstadoBadge(estado: estadoMostrado),
                       if (observacion != null) ...[
                         const SizedBox(width: 8),
-                        const Icon(Icons.chat_bubble_outline, size: 14, color: AppColors.faint),
+                        const Icon(
+                          Icons.chat_bubble_outline,
+                          size: 14,
+                          color: AppColors.faint,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             observacion,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: AppColors.sub, fontStyle: FontStyle.italic),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.sub,
+                              fontStyle: FontStyle.italic,
+                            ),
                           ),
                         ),
                       ] else
                         const Spacer(),
-                      const Icon(Icons.chevron_right, size: 20, color: AppColors.faint),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 20,
+                        color: AppColors.faint,
+                      ),
                     ],
                   ),
                   if (item.pickeoIncompleto) ...[
@@ -980,7 +1226,11 @@ class _ItemTile extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 6, top: 14, right: 4),
-          child: Icon(Icons.subdirectory_arrow_right, size: 20, color: borde ?? AppColors.faint),
+          child: Icon(
+            Icons.subdirectory_arrow_right,
+            size: 20,
+            color: borde ?? AppColors.faint,
+          ),
         ),
         Expanded(child: tarjeta),
       ],
@@ -1002,17 +1252,28 @@ class _AvisoPickeoIncompleto extends StatelessWidget {
     final falta = item.cantidad - item.cantidadPickeada;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(color: AppColors.alertBg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: AppColors.alertBg,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.warning_amber_rounded, size: 14, color: AppColors.alertTx),
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 14,
+            color: AppColors.alertTx,
+          ),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               'Pickeado ${formatNumeroPy(item.cantidadPickeada)} de ${formatNumeroPy(item.cantidad)}$u · '
               'faltan ${formatNumeroPy(falta)}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.alertTx),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.alertTx,
+              ),
             ),
           ),
         ],
@@ -1025,7 +1286,10 @@ class _AvisoPickeoIncompleto extends StatelessWidget {
 /// motivo (`''` si no escribió nada) o null si canceló. Es dueño de su
 /// controller para liberarlo recién cuando el diálogo terminó de cerrarse.
 class _AnularSubpedidoDialog extends StatefulWidget {
-  const _AnularSubpedidoDialog({required this.expedido, required this.conPicking});
+  const _AnularSubpedidoDialog({
+    required this.expedido,
+    required this.conPicking,
+  });
 
   final bool expedido;
   final bool conPicking;
@@ -1054,11 +1318,17 @@ class _AnularSubpedidoDialogState extends State<_AnularSubpedidoDialog> {
           if (widget.expedido) ...[
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: AppColors.waBg, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: AppColors.waBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: const Text(
                 'Este subpedido ya salió del depósito. Al anularlo el stock '
                 'NO vuelve: si la mercadería regresa, cargala con un ajuste de stock.',
-                style: TextStyle(color: AppColors.waTx, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: AppColors.waTx,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -1077,12 +1347,18 @@ class _AnularSubpedidoDialogState extends State<_AnularSubpedidoDialog> {
           TextField(
             controller: _motivo,
             maxLength: 300,
-            decoration: const InputDecoration(labelText: 'Motivo (opcional)', counterText: ''),
+            decoration: const InputDecoration(
+              labelText: 'Motivo (opcional)',
+              counterText: '',
+            ),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(_motivo.text.trim()),
           style: TextButton.styleFrom(foregroundColor: AppColors.erTx),
@@ -1103,10 +1379,17 @@ class _EstadoBadge extends StatelessWidget {
     final visual = _EstadoVisual.de(estado);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: visual.bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: visual.bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Text(
         visual.etiqueta,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: visual.fg),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: visual.fg,
+        ),
       ),
     );
   }
@@ -1127,35 +1410,67 @@ class _EstadoVisual {
       case 'PENDIENTE':
         return const _EstadoVisual('Pendiente', AppColors.soft, AppColors.sub);
       case 'RESERVA_PARCIAL':
-        return const _EstadoVisual('Res. parcial', AppColors.waBg, AppColors.waTx);
+        return const _EstadoVisual(
+          'Res. parcial',
+          AppColors.waBg,
+          AppColors.waTx,
+        );
       case 'RESERVADO':
         return const _EstadoVisual('Reservado', AppColors.inBg, AppColors.inTx);
       case 'PICKING_PARCIAL':
-        return const _EstadoVisual('Pick. parcial', AppColors.waBg, AppColors.waTx);
+        return const _EstadoVisual(
+          'Pick. parcial',
+          AppColors.waBg,
+          AppColors.waTx,
+        );
       case 'PICKEADO':
         return const _EstadoVisual('Pickeado', AppColors.okBg, AppColors.okTx);
       case 'CONTROL_PARCIAL':
-        return const _EstadoVisual('Ctrl. parcial', AppColors.waBg, AppColors.waTx);
+        return const _EstadoVisual(
+          'Ctrl. parcial',
+          AppColors.waBg,
+          AppColors.waTx,
+        );
       case 'CONTROLADO':
-        return const _EstadoVisual('Controlado', AppColors.inBg, AppColors.inTx);
+        return const _EstadoVisual(
+          'Controlado',
+          AppColors.inBg,
+          AppColors.inTx,
+        );
       case 'EXPEDIDO':
         return const _EstadoVisual('Expedido', AppColors.inBg, AppColors.inTx);
       case 'ENTREGADO':
         return const _EstadoVisual('Entregado', AppColors.okBg, AppColors.okTx);
       // Pseudo-estado: ítem de compra externa (se compra fuera, completado).
       case 'COMPRA_EXTERNA':
-        return const _EstadoVisual('Compra externa', AppColors.okBg, AppColors.okTx);
+        return const _EstadoVisual(
+          'Compra externa',
+          AppColors.okBg,
+          AppColors.okTx,
+        );
       // Estados de subpedido (badge del appbar) que no son de ítem.
       case 'CONFIRMADO':
-        return const _EstadoVisual('Confirmado', AppColors.inBg, AppColors.inTx);
+        return const _EstadoVisual(
+          'Confirmado',
+          AppColors.inBg,
+          AppColors.inTx,
+        );
       case 'PICKING':
-        return const _EstadoVisual('En picking', AppColors.waBg, AppColors.waTx);
+        return const _EstadoVisual(
+          'En picking',
+          AppColors.waBg,
+          AppColors.waTx,
+        );
       case 'CONTROL':
         return const _EstadoVisual('Control', AppColors.waBg, AppColors.waTx);
       case 'EN_CARGA':
         return const _EstadoVisual('En carga', AppColors.inBg, AppColors.inTx);
       case 'EN_ENTREGA':
-        return const _EstadoVisual('En entrega', AppColors.inBg, AppColors.inTx);
+        return const _EstadoVisual(
+          'En entrega',
+          AppColors.inBg,
+          AppColors.inTx,
+        );
       case 'ANULADO':
         return const _EstadoVisual('Anulado', AppColors.erBg, AppColors.erTx);
       default:
@@ -1196,10 +1511,16 @@ class _ExcelAdjuntoBanner extends StatelessWidget {
               children: [
                 Text(
                   'Excel adjuntado: ${excel.nombreOriginal}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF166534)),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: Color(0xFF166534),
+                  ),
                 ),
                 Text(
-                  detalle.isEmpty ? 'Pendiente de cargar desde la PC' : '$detalle · Pendiente de cargar desde la PC',
+                  detalle.isEmpty
+                      ? 'Pendiente de cargar desde la PC'
+                      : '$detalle · Pendiente de cargar desde la PC',
                   style: const TextStyle(fontSize: 12, color: AppColors.sub),
                 ),
               ],
@@ -1235,15 +1556,26 @@ class _OpcionesCargaVacia extends StatelessWidget {
           child: Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-            child: const Icon(Icons.inventory_2_outlined, color: AppColors.accent, size: 30),
+            decoration: const BoxDecoration(
+              color: AppColors.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inventory_2_outlined,
+              color: AppColors.accent,
+              size: 30,
+            ),
           ),
         ),
         const SizedBox(height: 14),
         const Text(
           'Este subpedido todavía no tiene productos',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+          ),
         ),
         const SizedBox(height: 4),
         const Text(
@@ -1259,7 +1591,9 @@ class _OpcionesCargaVacia extends StatelessWidget {
               ? 'Ya hay un Excel adjuntado. Tocá para subir otro.'
               : 'Adjuntá el Excel del cliente; se carga desde la PC.',
           onTap: subiendoExcel ? null : onSubirExcel,
-          motivoDeshabilitado: onSubirExcel == null ? 'No disponible en este estado' : null,
+          motivoDeshabilitado: onSubirExcel == null
+              ? 'No disponible en este estado'
+              : null,
         ),
         const SizedBox(height: 10),
         _OpcionCarga(
@@ -1267,7 +1601,9 @@ class _OpcionesCargaVacia extends StatelessWidget {
           titulo: 'Cargar desde estándar',
           subtitulo: 'Los productos de un pedido estándar del cliente.',
           onTap: onCargarEstandar,
-          motivoDeshabilitado: onCargarEstandar == null ? 'Solo en subpedidos en borrador' : null,
+          motivoDeshabilitado: onCargarEstandar == null
+              ? 'Solo en subpedidos en borrador'
+              : null,
         ),
         const SizedBox(height: 10),
         const _OpcionCarga(
@@ -1329,7 +1665,10 @@ class _OpcionCarga extends StatelessWidget {
                     color: habilitada ? AppColors.accentSoft : AppColors.soft,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icono, color: habilitada ? AppColors.accent : AppColors.faint),
+                  child: Icon(
+                    icono,
+                    color: habilitada ? AppColors.accent : AppColors.faint,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1338,12 +1677,21 @@ class _OpcionCarga extends StatelessWidget {
                     children: [
                       Text(
                         titulo,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.text),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: AppColors.text,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        (!habilitada && motivoDeshabilitado != null) ? motivoDeshabilitado! : subtitulo,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        (!habilitada && motivoDeshabilitado != null)
+                            ? motivoDeshabilitado!
+                            : subtitulo,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -1351,7 +1699,10 @@ class _OpcionCarga extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (etiqueta != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.soft,
                       borderRadius: BorderRadius.circular(999),
@@ -1359,7 +1710,11 @@ class _OpcionCarga extends StatelessWidget {
                     ),
                     child: Text(
                       etiqueta!,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
                     ),
                   )
                 else if (habilitada)
@@ -1396,13 +1751,22 @@ class _SinPermisoCargaCard extends StatelessWidget {
               Text(
                 'Este subpedido todavía no tiene productos',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.waTx),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.waTx,
+                ),
               ),
               SizedBox(height: 10),
               Text(
                 'Solicitá que carguen los productos a quien corresponda',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.25, color: AppColors.waTx),
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                  color: AppColors.waTx,
+                ),
               ),
               SizedBox(height: 12),
               Text(
@@ -1421,7 +1785,11 @@ class _SinPermisoCargaCard extends StatelessWidget {
 /// Subpedido vacío con un Excel ya adjuntado: tarjeta del archivo, próximos
 /// pasos y botón para eliminarlo (vuelven a aparecer las opciones de carga).
 class _ExcelAdjuntoVacio extends StatelessWidget {
-  const _ExcelAdjuntoVacio({required this.excel, required this.eliminando, required this.onEliminar});
+  const _ExcelAdjuntoVacio({
+    required this.excel,
+    required this.eliminando,
+    required this.onEliminar,
+  });
 
   final SubpedidoExcelAdjunto excel;
   final bool eliminando;
@@ -1433,7 +1801,9 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final extension = excel.nombreOriginal.contains('.') ? excel.nombreOriginal.split('.').last.toUpperCase() : 'XLSX';
+    final extension = excel.nombreOriginal.contains('.')
+        ? excel.nombreOriginal.split('.').last.toUpperCase()
+        : 'XLSX';
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       children: [
@@ -1442,7 +1812,13 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: _verde.withValues(alpha: 0.12), blurRadius: 24, offset: const Offset(0, 10))],
+            boxShadow: [
+              BoxShadow(
+                color: _verde.withValues(alpha: 0.12),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -1479,11 +1855,21 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.grid_on_rounded, size: 38, color: _verde),
+                              const Icon(
+                                Icons.grid_on_rounded,
+                                size: 38,
+                                color: _verde,
+                              ),
                               const SizedBox(height: 6),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(color: _verde, borderRadius: BorderRadius.circular(6)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _verde,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
                                 child: Text(
                                   extension,
                                   style: const TextStyle(
@@ -1508,7 +1894,11 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
                               shape: BoxShape.circle,
                               border: Border.all(color: _verdeSuave, width: 3),
                             ),
-                            child: const Icon(Icons.check_rounded, size: 20, color: _verde),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: _verde,
+                            ),
                           ),
                         ),
                       ],
@@ -1516,12 +1906,19 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
                     const SizedBox(height: 20),
                     const Text(
                       '¡Excel recibido!',
-                      style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Ya está guardado en este subpedido',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -1531,18 +1928,32 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
                 child: Column(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.soft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       child: Row(
                         children: [
-                          const Icon(Icons.attach_file_rounded, size: 18, color: AppColors.muted),
+                          const Icon(
+                            Icons.attach_file_rounded,
+                            size: 18,
+                            color: AppColors.muted,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               excel.nombreOriginal,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.text,
+                              ),
                             ),
                           ),
                         ],
@@ -1554,11 +1965,17 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
                         children: [
                           if (excel.usuario != null)
                             Expanded(
-                              child: _DatoExcel(icono: Icons.person_outline_rounded, texto: excel.usuario!),
+                              child: _DatoExcel(
+                                icono: Icons.person_outline_rounded,
+                                texto: excel.usuario!,
+                              ),
                             ),
                           if (excel.creadoEn != null)
                             Expanded(
-                              child: _DatoExcel(icono: Icons.schedule_rounded, texto: formatFechaHora(excel.creadoEn!)),
+                              child: _DatoExcel(
+                                icono: Icons.schedule_rounded,
+                                texto: formatFechaHora(excel.creadoEn!),
+                              ),
                             ),
                         ],
                       ),
@@ -1584,16 +2001,28 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
             children: [
               Text(
                 '¿Qué sigue?',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.text),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
               ),
               SizedBox(height: 12),
-              _PasoExcel(estado: _EstadoPaso.hecho, titulo: 'Excel subido desde la app'),
+              _PasoExcel(
+                estado: _EstadoPaso.hecho,
+                titulo: 'Excel subido desde la app',
+              ),
               _PasoExcel(
                 estado: _EstadoPaso.actual,
                 titulo: 'Cargar los productos desde la PC',
-                detalle: 'Al abrir este subpedido en la web aparece el aviso para cargarlo.',
+                detalle:
+                    'Al abrir este subpedido en la web aparece el aviso para cargarlo.',
               ),
-              _PasoExcel(estado: _EstadoPaso.pendiente, titulo: 'Revisar y confirmar el subpedido', ultimo: true),
+              _PasoExcel(
+                estado: _EstadoPaso.pendiente,
+                titulo: 'Revisar y confirmar el subpedido',
+                ultimo: true,
+              ),
             ],
           ),
         ),
@@ -1608,13 +2037,18 @@ class _ExcelAdjuntoVacio extends StatelessWidget {
               foregroundColor: const Color(0xFFDC2626),
               backgroundColor: const Color(0xFFFEF2F2),
               padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             icon: eliminando
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFDC2626)),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFDC2626),
+                    ),
                   )
                 : const Icon(Icons.delete_outline_rounded),
             label: Text(
@@ -1663,7 +2097,12 @@ enum _EstadoPaso { hecho, actual, pendiente }
 
 /// Un paso de la línea de tiempo "¿Qué sigue?".
 class _PasoExcel extends StatelessWidget {
-  const _PasoExcel({required this.estado, required this.titulo, this.detalle, this.ultimo = false});
+  const _PasoExcel({
+    required this.estado,
+    required this.titulo,
+    this.detalle,
+    this.ultimo = false,
+  });
 
   final _EstadoPaso estado;
   final String titulo;
@@ -1673,9 +2112,21 @@ class _PasoExcel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color fondo, Color color, IconData icono) = switch (estado) {
-      _EstadoPaso.hecho => (const Color(0xFFDCFCE7), const Color(0xFF16A34A), Icons.check_rounded),
-      _EstadoPaso.actual => (AppColors.accentSoft, AppColors.accent, Icons.computer_rounded),
-      _EstadoPaso.pendiente => (AppColors.soft, AppColors.faint, Icons.fact_check_outlined),
+      _EstadoPaso.hecho => (
+        const Color(0xFFDCFCE7),
+        const Color(0xFF16A34A),
+        Icons.check_rounded,
+      ),
+      _EstadoPaso.actual => (
+        AppColors.accentSoft,
+        AppColors.accent,
+        Icons.computer_rounded,
+      ),
+      _EstadoPaso.pendiente => (
+        AppColors.soft,
+        AppColors.faint,
+        Icons.fact_check_outlined,
+      ),
     };
     return IntrinsicHeight(
       child: Row(
@@ -1689,13 +2140,19 @@ class _PasoExcel extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: fondo,
                   shape: BoxShape.circle,
-                  border: estado == _EstadoPaso.actual ? Border.all(color: AppColors.accent, width: 1.5) : null,
+                  border: estado == _EstadoPaso.actual
+                      ? Border.all(color: AppColors.accent, width: 1.5)
+                      : null,
                 ),
                 child: Icon(icono, size: 16, color: color),
               ),
               if (!ultimo)
                 Expanded(
-                  child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 3), color: AppColors.border),
+                  child: Container(
+                    width: 2,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    color: AppColors.border,
+                  ),
                 ),
             ],
           ),
@@ -1710,13 +2167,23 @@ class _PasoExcel extends StatelessWidget {
                     titulo,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: estado == _EstadoPaso.actual ? FontWeight.w700 : FontWeight.w600,
-                      color: estado == _EstadoPaso.pendiente ? AppColors.muted : AppColors.text,
+                      fontWeight: estado == _EstadoPaso.actual
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: estado == _EstadoPaso.pendiente
+                          ? AppColors.muted
+                          : AppColors.text,
                     ),
                   ),
                   if (detalle != null) ...[
                     const SizedBox(height: 2),
-                    Text(detalle!, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                    Text(
+                      detalle!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ],
                 ],
               ),

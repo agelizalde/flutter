@@ -12,6 +12,7 @@ class PedidoDetalle {
     required this.estado,
     required this.rowVersion,
     required this.clienteNombre,
+    this.idClienteSucursal,
     this.clienteSucursalNombre,
     this.eta,
     this.observaciones,
@@ -32,6 +33,7 @@ class PedidoDetalle {
     clienteNombre: (j['cliente_razon_social'] as String?)?.isNotEmpty == true
         ? j['cliente_razon_social'] as String
         : (j['cliente_nombre'] as String? ?? ''),
+    idClienteSucursal: j['id_cliente_sucursal'] as int?,
     clienteSucursalNombre: j['cliente_sucursal_nombre'] as String?,
     eta: parseDateOrNull(j['eta']),
     observaciones: j['observaciones'] as String?,
@@ -54,6 +56,10 @@ class PedidoDetalle {
   /// optimista (ver `pedidos_service.py::pedidos_patch`).
   final int rowVersion;
   final String clienteNombre;
+
+  /// Sucursal del cliente del pedido — filtra qué estándares se ofrecen
+  /// (los del cliente + los de esta sucursal, ver `PedidoEstandarResumen`).
+  final int? idClienteSucursal;
   final String? clienteSucursalNombre;
   final DateTime? eta;
   final String? observaciones;
@@ -290,7 +296,12 @@ class SubpedidoItemResumen {
   /// pickeó lo que había.
   bool get pickeoIncompleto =>
       !compraExterna &&
-      const {'PICKING_PARCIAL', 'PICKEADO', 'CONTROL_PARCIAL', 'CONTROLADO'}.contains(estado) &&
+      const {
+        'PICKING_PARCIAL',
+        'PICKEADO',
+        'CONTROL_PARCIAL',
+        'CONTROLADO',
+      }.contains(estado) &&
       cantidadPickeada + 0.0005 < cantidad;
 
   factory SubpedidoItemResumen.fromJson(Map<String, dynamic> j) =>
@@ -317,7 +328,8 @@ class SubpedidoItemResumen {
         compraExterna: j['compra_externa'] == 1 || j['compra_externa'] == true,
         idItemOrigen: j['id_item_origen'] as int?,
         tipoVinculo: j['tipo_vinculo'] as String?,
-        unidadPermiteDecimales: j['unidad_permite_decimales'] == null ||
+        unidadPermiteDecimales:
+            j['unidad_permite_decimales'] == null ||
             j['unidad_permite_decimales'] == 1 ||
             j['unidad_permite_decimales'] == true,
       );
@@ -364,20 +376,27 @@ class SubpedidoItemResumen {
   final String? clienteMarca;
   final String? clienteObservacion;
 
-  static String? _limpio(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+  static String? _limpio(String? v) =>
+      (v == null || v.trim().isEmpty) ? null : v.trim();
 
-  String? get productoClienteFinal => _limpio(clienteProducto) ?? _limpio(nombreProductoCliente);
-  String? get unidadClienteFinal => _limpio(clienteUnidad) ?? _limpio(nombreUnidadCliente);
+  String? get productoClienteFinal =>
+      _limpio(clienteProducto) ?? _limpio(nombreProductoCliente);
+  String? get unidadClienteFinal =>
+      _limpio(clienteUnidad) ?? _limpio(nombreUnidadCliente);
   String? get marcaCliente => _limpio(clienteMarca);
   String? get observacionCliente => _limpio(clienteObservacion);
 
   /// ¿Hay datos del cliente (diccionario/presupuesto/línea) para este ítem?
-  bool get tieneDatosCliente => productoClienteFinal != null || unidadClienteFinal != null;
+  bool get tieneDatosCliente =>
+      productoClienteFinal != null || unidadClienteFinal != null;
 
   /// ¿Ya hay producto retirado/pickeado? Cambiarlo genera despickeo a REACOMODO.
   bool get tienePicking => const {
-        'PICKING_PARCIAL', 'PICKEADO', 'CONTROL_PARCIAL', 'CONTROLADO',
-      }.contains(estado);
+    'PICKING_PARCIAL',
+    'PICKEADO',
+    'CONTROL_PARCIAL',
+    'CONTROLADO',
+  }.contains(estado);
 }
 
 /// Resultado de `POST /pedidos/subpedidos/{id}/confirmar` (ver
@@ -425,6 +444,8 @@ class PedidoEstandarResumen {
     this.descripcion,
     required this.cantidadSubpedidos,
     required this.cantidadItems,
+    this.idClienteSucursal,
+    this.sucursalNombre,
   });
 
   factory PedidoEstandarResumen.fromJson(Map<String, dynamic> j) =>
@@ -434,6 +455,8 @@ class PedidoEstandarResumen {
         descripcion: j['descripcion'] as String?,
         cantidadSubpedidos: j['cantidad_subpedidos'] as int? ?? 0,
         cantidadItems: j['cantidad_items'] as int? ?? 0,
+        idClienteSucursal: j['id_cliente_sucursal'] as int?,
+        sucursalNombre: j['sucursal_nombre'] as String?,
       );
 
   final int idPedidoEstandar;
@@ -441,6 +464,22 @@ class PedidoEstandarResumen {
   final String? descripcion;
   final int cantidadSubpedidos;
   final int cantidadItems;
+
+  /// `null` = estándar de todo el cliente; si no, solo para pedidos de esa
+  /// sucursal (`pedidos_estandar.id_cliente_sucursal`).
+  final int? idClienteSucursal;
+  final String? sucursalNombre;
+
+  /// Del cliente → sirve para cualquier pedido; de una sucursal → solo
+  /// para pedidos de esa sucursal (nunca para otras ni sin sucursal).
+  bool visibleParaSucursal(int? idSucursal) =>
+      idClienteSucursal == null || idClienteSucursal == idSucursal;
+
+  /// Subtítulo para los pickers: cantidades + sucursal si es de una.
+  String get subtitulo =>
+      '$cantidadSubpedidos subpedido${cantidadSubpedidos != 1 ? 's' : ''} · '
+      '$cantidadItems ítem${cantidadItems != 1 ? 's' : ''}'
+      '${sucursalNombre != null ? ' · $sucursalNombre' : ''}';
 }
 
 /// Resultado de `POST /pedidos/estandar/{id}/aplicar` (ver
@@ -493,7 +532,8 @@ class SubpedidoAnularResultado {
   factory SubpedidoAnularResultado.fromJson(Map<String, dynamic> j) =>
       SubpedidoAnularResultado(
         pedidoAnulado: j['pedido_anulado'] as bool? ?? false,
-        productosReacomodados: (j['productos_reacomodados'] as num?)?.toInt() ?? 0,
+        productosReacomodados:
+            (j['productos_reacomodados'] as num?)?.toInt() ?? 0,
       );
 
   final bool pedidoAnulado;
@@ -762,7 +802,10 @@ class UnidadVenta {
     nombre: j['nombre'] as String? ?? '',
     simbolo: j['simbolo'] as String?,
     esBase: (j['es_base'] ?? 0) == 1 || j['es_base'] == true,
-    permiteDecimales: j['permite_decimales'] == null || j['permite_decimales'] == 1 || j['permite_decimales'] == true,
+    permiteDecimales:
+        j['permite_decimales'] == null ||
+        j['permite_decimales'] == 1 ||
+        j['permite_decimales'] == true,
   );
 
   /// `unidades.permite_decimales` — false en unidades que no se fraccionan
@@ -774,7 +817,8 @@ class UnidadVenta {
   final String? simbolo;
   final bool esBase;
 
-  String get etiqueta => (simbolo != null && simbolo!.isNotEmpty) ? '$nombre ($simbolo)' : nombre;
+  String get etiqueta =>
+      (simbolo != null && simbolo!.isNotEmpty) ? '$nombre ($simbolo)' : nombre;
 }
 
 /// `GET /pedidos/items/{id}/seguimiento` — en qué anda físicamente un ítem.
@@ -801,11 +845,13 @@ class ItemSeguimiento {
     pickeado: parseDouble(j['pickeado']),
     cajones: (j['cajones'] as List? ?? [])
         .cast<Map<String, dynamic>>()
-        .map((c) => (
-              contenedor: c['contenedor'] as String?,
-              ubicacion: c['ubicacion'] as String?,
-              cantidad: parseDouble(c['cantidad']),
-            ))
+        .map(
+          (c) => (
+            contenedor: c['contenedor'] as String?,
+            ubicacion: c['ubicacion'] as String?,
+            cantidad: parseDouble(c['cantidad']),
+          ),
+        )
         .toList(),
     aReacomodo: parseDouble(j['a_reacomodo']),
     control: j['control'] == null
@@ -818,7 +864,10 @@ class ItemSeguimiento {
           ),
     carga: j['carga'] == null
         ? null
-        : (cargado: parseDouble(j['carga']['cargado']), completa: j['carga']['completa'] == true),
+        : (
+            cargado: parseDouble(j['carga']['cargado']),
+            completa: j['carga']['completa'] == true,
+          ),
     entrega: j['entrega'] == null
         ? null
         : (
@@ -836,13 +885,16 @@ class ItemSeguimiento {
   final double pickeado;
 
   /// Lo pickeado agrupado por cajón (`contenedor == null` = sin cajón).
-  final List<({String? contenedor, String? ubicacion, double cantidad})> cajones;
+  final List<({String? contenedor, String? ubicacion, double cantidad})>
+  cajones;
 
   /// Pendiente de devolver a REACOMODO (tareas de despickeo sin confirmar).
   final double aReacomodo;
-  final ({double aprobado, double rechazado, int pendientes, bool enCurso})? control;
+  final ({double aprobado, double rechazado, int pendientes, bool enCurso})?
+  control;
   final ({double cargado, bool completa})? carga;
-  final ({bool entregado, bool enCamino, DateTime? fecha, String? vehiculo})? entrega;
+  final ({bool entregado, bool enCamino, DateTime? fecha, String? vehiculo})?
+  entrega;
 }
 
 /// Observación global del cliente sobre un producto TAL COMO LO PIDE el
@@ -858,14 +910,15 @@ class ObsGlobalProducto {
     this.creadoEn,
   });
 
-  factory ObsGlobalProducto.fromJson(Map<String, dynamic> j) => ObsGlobalProducto(
-    idObservacion: j['id_observacion'] as int,
-    observacion: j['observacion'] as String? ?? '',
-    todasSucursales: j['todas_sucursales'] == true,
-    sucursalNombre: j['sucursal_nombre'] as String?,
-    creadoPor: j['creado_por'] as String?,
-    creadoEn: parseDateOrNull(j['creado_en']),
-  );
+  factory ObsGlobalProducto.fromJson(Map<String, dynamic> j) =>
+      ObsGlobalProducto(
+        idObservacion: j['id_observacion'] as int,
+        observacion: j['observacion'] as String? ?? '',
+        todasSucursales: j['todas_sucursales'] == true,
+        sucursalNombre: j['sucursal_nombre'] as String?,
+        creadoPor: j['creado_por'] as String?,
+        creadoEn: parseDateOrNull(j['creado_en']),
+      );
 
   final int idObservacion;
   final String observacion;
@@ -877,10 +930,18 @@ class ObsGlobalProducto {
 
 /// `GET /pedidos/items/{id}/observaciones-globales`.
 class ObsGlobalesItem {
-  ObsGlobalesItem({required this.items, required this.tieneSucursal, this.sucursalPedido, this.productoCliente});
+  ObsGlobalesItem({
+    required this.items,
+    required this.tieneSucursal,
+    this.sucursalPedido,
+    this.productoCliente,
+  });
 
   factory ObsGlobalesItem.fromJson(Map<String, dynamic> j) => ObsGlobalesItem(
-    items: (j['items'] as List? ?? []).cast<Map<String, dynamic>>().map(ObsGlobalProducto.fromJson).toList(),
+    items: (j['items'] as List? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(ObsGlobalProducto.fromJson)
+        .toList(),
     tieneSucursal: j['tiene_sucursal'] == true,
     sucursalPedido: j['sucursal_pedido'] as String?,
     productoCliente: j['producto_cliente'] as String?,
@@ -900,16 +961,24 @@ class ObsGlobalesItem {
 /// Paso de un proceso (picking/control) con quién y cuándo — ver
 /// `GET /pedidos/subpedidos/{id}/informacion`.
 class SubpedidoInfoPaso {
-  SubpedidoInfoPaso({this.zona, this.usuario, required this.estado, this.modo, this.desde, this.hasta});
+  SubpedidoInfoPaso({
+    this.zona,
+    this.usuario,
+    required this.estado,
+    this.modo,
+    this.desde,
+    this.hasta,
+  });
 
-  factory SubpedidoInfoPaso.fromJson(Map<String, dynamic> j) => SubpedidoInfoPaso(
-    zona: j['zona'] as String?,
-    usuario: j['usuario'] as String?,
-    estado: j['estado'] as String? ?? '',
-    modo: j['modo'] as String?,
-    desde: parseDateOrNull(j['desde']),
-    hasta: parseDateOrNull(j['hasta']),
-  );
+  factory SubpedidoInfoPaso.fromJson(Map<String, dynamic> j) =>
+      SubpedidoInfoPaso(
+        zona: j['zona'] as String?,
+        usuario: j['usuario'] as String?,
+        estado: j['estado'] as String? ?? '',
+        modo: j['modo'] as String?,
+        desde: parseDateOrNull(j['desde']),
+        hasta: parseDateOrNull(j['hasta']),
+      );
 
   final String? zona;
   final String? usuario;
@@ -941,9 +1010,17 @@ class SubpedidoInfo {
     final e = j['entrega'] as Map<String, dynamic>?;
     return SubpedidoInfo(
       estado: j['estado'] as String? ?? '',
-      armado: a == null ? null : (codigo: a['codigo'] as String?, nombre: a['nombre'] as String?),
-      picking: (j['picking'] as List? ?? []).cast<Map<String, dynamic>>().map(SubpedidoInfoPaso.fromJson).toList(),
-      control: (j['control'] as List? ?? []).cast<Map<String, dynamic>>().map(SubpedidoInfoPaso.fromJson).toList(),
+      armado: a == null
+          ? null
+          : (codigo: a['codigo'] as String?, nombre: a['nombre'] as String?),
+      picking: (j['picking'] as List? ?? [])
+          .cast<Map<String, dynamic>>()
+          .map(SubpedidoInfoPaso.fromJson)
+          .toList(),
+      control: (j['control'] as List? ?? [])
+          .cast<Map<String, dynamic>>()
+          .map(SubpedidoInfoPaso.fromJson)
+          .toList(),
       carga: c == null
           ? null
           : (
@@ -956,7 +1033,11 @@ class SubpedidoInfo {
             ),
       entrega: e == null
           ? null
-          : (fecha: parseDateOrNull(e['fecha']), usuario: e['usuario'] as String?, vehiculo: e['vehiculo'] as String?),
+          : (
+              fecha: parseDateOrNull(e['fecha']),
+              usuario: e['usuario'] as String?,
+              vehiculo: e['vehiculo'] as String?,
+            ),
     );
   }
 
@@ -971,19 +1052,32 @@ class SubpedidoInfo {
     DateTime? desde,
     DateTime? hasta,
     List<String> responsables,
-  })? carga;
+  })?
+  carga;
   final ({DateTime? fecha, String? usuario, String? vehiculo})? entrega;
 
-  bool get vacio => armado == null && picking.isEmpty && control.isEmpty && carga == null && entrega == null;
+  bool get vacio =>
+      armado == null &&
+      picking.isEmpty &&
+      control.isEmpty &&
+      carga == null &&
+      entrega == null;
 }
 
 /// Nota de `pedidos_subpedidos_notas`.
 class SubpedidoNota {
-  SubpedidoNota({required this.id, required this.nota, this.usuario, this.fecha});
+  SubpedidoNota({
+    required this.id,
+    required this.nota,
+    this.usuario,
+    this.fecha,
+  });
 
   factory SubpedidoNota.fromJson(Map<String, dynamic> j) => SubpedidoNota(
     id: j['id'] as int,
-    nota: (j['nota'] as String?)?.trim().isNotEmpty == true ? j['nota'] as String : (j['titulo'] as String? ?? ''),
+    nota: (j['nota'] as String?)?.trim().isNotEmpty == true
+        ? j['nota'] as String
+        : (j['titulo'] as String? ?? ''),
     usuario: j['usuario'] as String?,
     fecha: parseDateOrNull(j['fecha']),
   );
@@ -996,13 +1090,21 @@ class SubpedidoNota {
 
 /// `GET /pedidos/subpedidos/{id}/observaciones`.
 class SubpedidoObservaciones {
-  SubpedidoObservaciones({this.observacionSubpedido, required this.notas, required this.total});
+  SubpedidoObservaciones({
+    this.observacionSubpedido,
+    required this.notas,
+    required this.total,
+  });
 
-  factory SubpedidoObservaciones.fromJson(Map<String, dynamic> j) => SubpedidoObservaciones(
-    observacionSubpedido: j['observacion_subpedido'] as String?,
-    notas: (j['notas'] as List? ?? []).cast<Map<String, dynamic>>().map(SubpedidoNota.fromJson).toList(),
-    total: j['total'] as int? ?? 0,
-  );
+  factory SubpedidoObservaciones.fromJson(Map<String, dynamic> j) =>
+      SubpedidoObservaciones(
+        observacionSubpedido: j['observacion_subpedido'] as String?,
+        notas: (j['notas'] as List? ?? [])
+            .cast<Map<String, dynamic>>()
+            .map(SubpedidoNota.fromJson)
+            .toList(),
+        total: j['total'] as int? ?? 0,
+      );
 
   /// La observación que se cargó al crear el subpedido.
   final String? observacionSubpedido;

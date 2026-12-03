@@ -10,7 +10,11 @@ import '../domain/pedido_models.dart';
 /// físico del subpedido (armado, picking, control, carga, entrega). Solo
 /// muestra las secciones que tienen algo.
 class SubpedidoInfoScreen extends ConsumerWidget {
-  const SubpedidoInfoScreen({super.key, required this.idPedidoSubpedido, this.titulo});
+  const SubpedidoInfoScreen({
+    super.key,
+    required this.idPedidoSubpedido,
+    this.titulo,
+  });
 
   final int idPedidoSubpedido;
   final String? titulo;
@@ -20,11 +24,15 @@ class SubpedidoInfoScreen extends ConsumerWidget {
     final async = ref.watch(subpedidoInfoProvider(idPedidoSubpedido));
 
     return Scaffold(
-      appBar: AppBar(title: Text(titulo == null ? 'Información' : 'Información · $titulo')),
+      appBar: AppBar(
+        title: Text(titulo == null ? 'Información' : 'Información · $titulo'),
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(subpedidoInfoProvider(idPedidoSubpedido));
-          await ref.read(subpedidoInfoProvider(idPedidoSubpedido).future).then<void>((_) {}, onError: (_) {});
+          await ref
+              .read(subpedidoInfoProvider(idPedidoSubpedido).future)
+              .then<void>((_) {}, onError: (_) {});
         },
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -32,21 +40,36 @@ class SubpedidoInfoScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               const SizedBox(height: 60),
-              Center(child: Text(describeError(e), style: const TextStyle(color: AppColors.erTx))),
+              Center(
+                child: Text(
+                  describeError(e),
+                  style: const TextStyle(color: AppColors.erTx),
+                ),
+              ),
             ],
           ),
           data: (info) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             padding: const EdgeInsets.all(20),
             children: info.vacio
                 ? const [
                     SizedBox(height: 60),
-                    Icon(Icons.hourglass_empty, size: 48, color: AppColors.faint),
+                    Icon(
+                      Icons.hourglass_empty,
+                      size: 48,
+                      color: AppColors.faint,
+                    ),
                     SizedBox(height: 12),
                     Text(
                       'Todavía no arrancó el picking de este subpedido.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: AppColors.muted, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ]
                 : _secciones(info),
@@ -65,101 +88,130 @@ class SubpedidoInfoScreen extends ConsumerWidget {
 
     final armado = info.armado;
     if (armado != null) {
-      agregar(_Seccion(
-        icono: Icons.place_outlined,
-        titulo: 'LUGAR DE ARMADO',
-        children: [
-          _Linea(
-            principal: armado.nombre ?? armado.codigo ?? '—',
-            secundaria: armado.nombre != null && armado.codigo != null ? armado.codigo : null,
-          ),
-        ],
-      ));
+      agregar(
+        _Seccion(
+          icono: Icons.place_outlined,
+          titulo: 'LUGAR DE ARMADO',
+          children: [
+            _Linea(
+              principal: armado.nombre ?? armado.codigo ?? '—',
+              secundaria: armado.nombre != null && armado.codigo != null
+                  ? armado.codigo
+                  : null,
+            ),
+          ],
+        ),
+      );
     }
 
     if (info.picking.isNotEmpty) {
-      agregar(_Seccion(
-        icono: Icons.shopping_basket_outlined,
-        titulo: 'PICKING',
-        children: [
-          for (final p in info.picking)
-            _Linea(
-              principal: p.usuario ?? 'Sin picker',
-              secundaria: [if (p.zona != null) 'Zona ${p.zona}', _rango(p.desde, p.hasta)]
-                  .where((s) => s.isNotEmpty)
-                  .join(' · '),
-              chip: _chipPicking(p.estado),
-            ),
-        ],
-      ));
+      agregar(
+        _Seccion(
+          icono: Icons.shopping_basket_outlined,
+          titulo: 'PICKING',
+          children: [
+            for (final p in info.picking)
+              _Linea(
+                principal: p.usuario ?? 'Sin picker',
+                secundaria: [
+                  if (p.zona != null) 'Zona ${p.zona}',
+                  _rango(p.desde, p.hasta),
+                ].where((s) => s.isNotEmpty).join(' · '),
+                chip: _chipPicking(p.estado),
+              ),
+          ],
+        ),
+      );
     }
 
     if (info.control.isNotEmpty) {
-      agregar(_Seccion(
-        icono: Icons.fact_check_outlined,
-        titulo: 'CONTROL',
-        children: [
-          for (final c in info.control)
-            _Linea(
-              principal: c.usuario ?? 'Sin controlador',
-              secundaria: [if (c.modo != null) _modo(c.modo!), _rango(c.desde, c.hasta)]
-                  .where((s) => s.isNotEmpty)
-                  .join(' · '),
-              chip: _chipControl(c.estado),
-            ),
-        ],
-      ));
+      agregar(
+        _Seccion(
+          icono: Icons.fact_check_outlined,
+          titulo: 'CONTROL',
+          children: [
+            for (final c in info.control)
+              _Linea(
+                principal: c.usuario ?? 'Sin controlador',
+                secundaria: [
+                  if (c.modo != null) _modo(c.modo!),
+                  _rango(c.desde, c.hasta),
+                ].where((s) => s.isNotEmpty).join(' · '),
+                chip: _chipControl(c.estado),
+              ),
+          ],
+        ),
+      );
     }
 
     final carga = info.carga;
     if (carga != null) {
-      agregar(_Seccion(
-        icono: Icons.local_shipping_outlined,
-        titulo: 'CARGA DEL CAMIÓN',
-        children: [
-          _Linea(
-            principal: carga.vehiculo ?? 'Sin móvil asignado',
-            secundaria: _rango(carga.desde, carga.hasta),
-            chip: carga.estado == null
-                ? null
-                : carga.estado == 'COMPLETADA'
-                    ? const _Chip('Cargado', AppColors.okBg, AppColors.okTx)
-                    : const _Chip('Cargando', AppColors.waBg, AppColors.waTx),
-          ),
-          if (carga.responsables.isNotEmpty)
-            _Linea(principal: carga.responsables.join(', '), secundaria: 'Cargaron', icono: Icons.group_outlined)
-          else if (carga.iniciadaPor != null)
-            _Linea(principal: carga.iniciadaPor!, secundaria: 'Inició la carga', icono: Icons.person_outline),
-        ],
-      ));
+      agregar(
+        _Seccion(
+          icono: Icons.local_shipping_outlined,
+          titulo: 'CARGA DEL CAMIÓN',
+          children: [
+            _Linea(
+              principal: carga.vehiculo ?? 'Sin móvil asignado',
+              secundaria: _rango(carga.desde, carga.hasta),
+              chip: carga.estado == null
+                  ? null
+                  : carga.estado == 'COMPLETADA'
+                  ? const _Chip('Cargado', AppColors.okBg, AppColors.okTx)
+                  : const _Chip('Cargando', AppColors.waBg, AppColors.waTx),
+            ),
+            if (carga.responsables.isNotEmpty)
+              _Linea(
+                principal: carga.responsables.join(', '),
+                secundaria: 'Cargaron',
+                icono: Icons.group_outlined,
+              )
+            else if (carga.iniciadaPor != null)
+              _Linea(
+                principal: carga.iniciadaPor!,
+                secundaria: 'Inició la carga',
+                icono: Icons.person_outline,
+              ),
+          ],
+        ),
+      );
     }
 
     final entrega = info.entrega;
     if (entrega != null) {
-      agregar(_Seccion(
-        icono: Icons.check_circle_outline,
-        titulo: 'ENTREGA',
-        children: [
-          _Linea(
-            principal: entrega.fecha != null ? _fecha(entrega.fecha!) : 'Entregado',
-            secundaria: [entrega.vehiculo, if (entrega.usuario != null) 'Marcó ${entrega.usuario}']
-                .whereType<String>()
-                .join(' · '),
-            chip: const _Chip('Entregado', AppColors.okBg, AppColors.okTx),
-          ),
-        ],
-      ));
+      agregar(
+        _Seccion(
+          icono: Icons.check_circle_outline,
+          titulo: 'ENTREGA',
+          children: [
+            _Linea(
+              principal: entrega.fecha != null
+                  ? _fecha(entrega.fecha!)
+                  : 'Entregado',
+              secundaria: [
+                entrega.vehiculo,
+                if (entrega.usuario != null) 'Marcó ${entrega.usuario}',
+              ].whereType<String>().join(' · '),
+              chip: const _Chip('Entregado', AppColors.okBg, AppColors.okTx),
+            ),
+          ],
+        ),
+      );
     }
     return secciones;
   }
 
   static String _dos(int n) => n.toString().padLeft(2, '0');
-  static String _fecha(DateTime f) => '${_dos(f.day)}/${_dos(f.month)} ${_dos(f.hour)}:${_dos(f.minute)}';
+  static String _fecha(DateTime f) =>
+      '${_dos(f.day)}/${_dos(f.month)} ${_dos(f.hour)}:${_dos(f.minute)}';
 
   static String _rango(DateTime? desde, DateTime? hasta) {
     if (desde == null && hasta == null) return '';
     if (desde != null && hasta != null) {
-      final mismoDia = desde.year == hasta.year && desde.month == hasta.month && desde.day == hasta.day;
+      final mismoDia =
+          desde.year == hasta.year &&
+          desde.month == hasta.month &&
+          desde.day == hasta.day;
       return mismoDia
           ? '${_fecha(desde)} → ${_dos(hasta.hour)}:${_dos(hasta.minute)}'
           : '${_fecha(desde)} → ${_fecha(hasta)}';
@@ -168,23 +220,23 @@ class SubpedidoInfoScreen extends ConsumerWidget {
   }
 
   static String _modo(String m) => switch (m) {
-        'CAJON' => 'Por cajón',
-        'PRODUCTO' => 'Por producto',
-        _ => 'Lista',
-      };
+    'CAJON' => 'Por cajón',
+    'PRODUCTO' => 'Por producto',
+    _ => 'Lista',
+  };
 
   static _Chip _chipPicking(String e) => switch (e) {
-        'TERMINADO' => const _Chip('Terminó', AppColors.okBg, AppColors.okTx),
-        'PICKEANDO' => const _Chip('Pickeando', AppColors.inBg, AppColors.inTx),
-        'PAUSADO' => const _Chip('Pausado', AppColors.waBg, AppColors.waTx),
-        _ => const _Chip('Asignado', AppColors.soft, AppColors.muted),
-      };
+    'TERMINADO' => const _Chip('Terminó', AppColors.okBg, AppColors.okTx),
+    'PICKEANDO' => const _Chip('Pickeando', AppColors.inBg, AppColors.inTx),
+    'PAUSADO' => const _Chip('Pausado', AppColors.waBg, AppColors.waTx),
+    _ => const _Chip('Asignado', AppColors.soft, AppColors.muted),
+  };
 
   static _Chip _chipControl(String e) => switch (e) {
-        'COMPLETADO' => const _Chip('Controlado', AppColors.okBg, AppColors.okTx),
-        'EN_PROCESO' => const _Chip('Controlando', AppColors.inBg, AppColors.inTx),
-        _ => const _Chip('Asignado', AppColors.soft, AppColors.muted),
-      };
+    'COMPLETADO' => const _Chip('Controlado', AppColors.okBg, AppColors.okTx),
+    'EN_PROCESO' => const _Chip('Controlando', AppColors.inBg, AppColors.inTx),
+    _ => const _Chip('Asignado', AppColors.soft, AppColors.muted),
+  };
 }
 
 class _Chip {
@@ -196,7 +248,11 @@ class _Chip {
 }
 
 class _Seccion extends StatelessWidget {
-  const _Seccion({required this.icono, required this.titulo, required this.children});
+  const _Seccion({
+    required this.icono,
+    required this.titulo,
+    required this.children,
+  });
 
   final IconData icono;
   final String titulo;
@@ -210,7 +266,11 @@ class _Seccion extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -220,9 +280,15 @@ class _Seccion extends StatelessWidget {
             children: [
               Icon(icono, size: 16, color: AppColors.accentDark),
               const SizedBox(width: 6),
-              Text(titulo,
-                  style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.accentDark)),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.accentDark,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -237,7 +303,12 @@ class _Seccion extends StatelessWidget {
 }
 
 class _Linea extends StatelessWidget {
-  const _Linea({required this.principal, this.secundaria, this.chip, this.icono});
+  const _Linea({
+    required this.principal,
+    this.secundaria,
+    this.chip,
+    this.icono,
+  });
 
   final String principal;
   final String? secundaria;
@@ -257,10 +328,20 @@ class _Linea extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(principal, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text(
+                principal,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
+              ),
               if (secundaria != null && secundaria!.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(secundaria!, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                Text(
+                  secundaria!,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
               ],
             ],
           ),
@@ -269,8 +350,18 @@ class _Linea extends StatelessWidget {
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(color: chip!.bg, borderRadius: BorderRadius.circular(999)),
-            child: Text(chip!.texto, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: chip!.fg)),
+            decoration: BoxDecoration(
+              color: chip!.bg,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              chip!.texto,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: chip!.fg,
+              ),
+            ),
           ),
         ],
       ],

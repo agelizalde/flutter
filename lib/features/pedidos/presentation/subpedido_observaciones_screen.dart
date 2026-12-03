@@ -10,16 +10,22 @@ import '../domain/pedido_models.dart';
 /// creó el subpedido (fija arriba) + las notas que se fueron dejando, la más
 /// nueva primero. Abajo, una caja para dejar una nota nueva.
 class SubpedidoObservacionesScreen extends ConsumerStatefulWidget {
-  const SubpedidoObservacionesScreen({super.key, required this.idPedidoSubpedido, this.titulo});
+  const SubpedidoObservacionesScreen({
+    super.key,
+    required this.idPedidoSubpedido,
+    this.titulo,
+  });
 
   final int idPedidoSubpedido;
   final String? titulo;
 
   @override
-  ConsumerState<SubpedidoObservacionesScreen> createState() => _SubpedidoObservacionesScreenState();
+  ConsumerState<SubpedidoObservacionesScreen> createState() =>
+      _SubpedidoObservacionesScreenState();
 }
 
-class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservacionesScreen> {
+class _SubpedidoObservacionesScreenState
+    extends ConsumerState<SubpedidoObservacionesScreen> {
   final _ctrl = TextEditingController();
   bool _enviando = false;
 
@@ -34,15 +40,21 @@ class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservac
     if (texto.isEmpty || _enviando) return;
     setState(() => _enviando = true);
     try {
-      await ref.read(pedidosRepositoryProvider).crearObservacionSubpedido(widget.idPedidoSubpedido, texto);
+      await ref
+          .read(pedidosRepositoryProvider)
+          .crearObservacionSubpedido(widget.idPedidoSubpedido, texto);
       _ctrl.clear();
       ref.invalidate(subpedidoObservacionesProvider(widget.idPedidoSubpedido));
       if (!mounted) return;
       FocusScope.of(context).unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Observación guardada')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Observación guardada')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(e))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(describeError(e))));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -50,18 +62,32 @@ class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservac
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(subpedidoObservacionesProvider(widget.idPedidoSubpedido));
+    final async = ref.watch(
+      subpedidoObservacionesProvider(widget.idPedidoSubpedido),
+    );
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.titulo == null ? 'Observaciones' : 'Observaciones · ${widget.titulo}')),
+      appBar: AppBar(
+        title: Text(
+          widget.titulo == null
+              ? 'Observaciones'
+              : 'Observaciones · ${widget.titulo}',
+        ),
+      ),
       body: Column(
         children: [
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
-                ref.invalidate(subpedidoObservacionesProvider(widget.idPedidoSubpedido));
+                ref.invalidate(
+                  subpedidoObservacionesProvider(widget.idPedidoSubpedido),
+                );
                 await ref
-                    .read(subpedidoObservacionesProvider(widget.idPedidoSubpedido).future)
+                    .read(
+                      subpedidoObservacionesProvider(
+                        widget.idPedidoSubpedido,
+                      ).future,
+                    )
                     .then<void>((_) {}, onError: (_) {});
               },
               child: async.when(
@@ -70,11 +96,18 @@ class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservac
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     const SizedBox(height: 60),
-                    Center(child: Text(describeError(e), style: const TextStyle(color: AppColors.erTx))),
+                    Center(
+                      child: Text(
+                        describeError(e),
+                        style: const TextStyle(color: AppColors.erTx),
+                      ),
+                    ),
                   ],
                 ),
                 data: (obs) => ListView(
-                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
                   padding: const EdgeInsets.all(20),
                   children: [
                     if (obs.observacionSubpedido != null) ...[
@@ -86,12 +119,20 @@ class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservac
                         padding: EdgeInsets.only(top: 60),
                         child: Column(
                           children: [
-                            Icon(Icons.chat_bubble_outline, size: 48, color: AppColors.faint),
+                            Icon(
+                              Icons.chat_bubble_outline,
+                              size: 48,
+                              color: AppColors.faint,
+                            ),
                             SizedBox(height: 12),
                             Text(
                               'Este subpedido no tiene observaciones.\nEscribí una abajo si hace falta.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 14, color: AppColors.muted, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -134,12 +175,17 @@ class _SubpedidoObservacionesScreenState extends ConsumerState<SubpedidoObservac
                   ),
                   const SizedBox(width: 6),
                   IconButton.filled(
-                    onPressed: _ctrl.text.trim().isEmpty || _enviando ? null : _enviar,
+                    onPressed: _ctrl.text.trim().isEmpty || _enviando
+                        ? null
+                        : _enviar,
                     icon: _enviando
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.send),
                     tooltip: 'Guardar',
@@ -176,12 +222,22 @@ class _ObsSubpedido extends StatelessWidget {
             children: [
               Icon(Icons.push_pin_outlined, size: 16, color: AppColors.waTx),
               SizedBox(width: 6),
-              Text('OBSERVACIÓN DEL SUBPEDIDO',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.waTx)),
+              Text(
+                'OBSERVACIÓN DEL SUBPEDIDO',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.waTx,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(texto, style: const TextStyle(fontSize: 14, color: AppColors.text)),
+          Text(
+            texto,
+            style: const TextStyle(fontSize: 14, color: AppColors.text),
+          ),
         ],
       ),
     );
@@ -199,7 +255,8 @@ class _NotaTile extends StatelessWidget {
     final f = nota.fecha;
     final meta = [
       nota.usuario,
-      if (f != null) '${dos(f.day)}/${dos(f.month)}/${f.year} ${dos(f.hour)}:${dos(f.minute)}',
+      if (f != null)
+        '${dos(f.day)}/${dos(f.month)}/${f.year} ${dos(f.hour)}:${dos(f.minute)}',
     ].whereType<String>().join(' · ');
 
     return Container(
@@ -208,16 +265,26 @@ class _NotaTile extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(nota.nota, style: const TextStyle(fontSize: 14, color: AppColors.text)),
+          Text(
+            nota.nota,
+            style: const TextStyle(fontSize: 14, color: AppColors.text),
+          ),
           if (meta.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(meta, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            Text(
+              meta,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
           ],
         ],
       ),

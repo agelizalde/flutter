@@ -30,7 +30,7 @@ const _modulo = WalkthroughModulo(
     'Escaneá el cajón y después cada producto que ponés adentro.',
     'Confirmá la cantidad y, al terminar, tocá "Terminar picking".',
   ],
-  consejo: 'Si encontrás menos de lo pedido, cargá lo que hay: el resto queda como tarea pendiente. '
+  consejo: 'Si no hay, hay menos o está dañado o vencido, tocá "Reportar problema": se busca el resto en otra ubicación. '
       'Y si te equivocaste, en la tarea completada tocá "Devolver".',
   textoFinal: '¡A pickear!',
   demo: _DemoPicking(),

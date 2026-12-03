@@ -32,8 +32,12 @@ String _fmtCantidad(double v) => formatNumeroPy(v);
 
 /// Para un campo EDITABLE: sin separador de miles (si no, "33.333" se leería
 /// como 33,333), "," decimal.
-String _fmtEditable(double v) =>
-    v == v.truncate() ? v.truncate().toString() : v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '').replaceAll('.', ',');
+String _fmtEditable(double v) => v == v.truncate()
+    ? v.truncate().toString()
+    : v
+          .toStringAsFixed(3)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceAll('.', ',');
 
 /// Detalle de un ítem de subpedido:
 ///  1. Lo que pide el cliente (si tiene diccionario / presupuesto).
@@ -43,20 +47,31 @@ String _fmtEditable(double v) =>
 ///     picking hecho, lo ya pickeado se manda a REACOMODO (despickeo o
 ///     devolución del camión) — lo resuelve el backend.
 class SubpedidoItemDetalleScreen extends ConsumerStatefulWidget {
-  const SubpedidoItemDetalleScreen({super.key, required this.item, this.estadoSubpedido});
+  const SubpedidoItemDetalleScreen({
+    super.key,
+    required this.item,
+    this.estadoSubpedido,
+  });
 
   final SubpedidoItemResumen item;
   final String? estadoSubpedido;
 
   @override
-  ConsumerState<SubpedidoItemDetalleScreen> createState() => _SubpedidoItemDetalleScreenState();
+  ConsumerState<SubpedidoItemDetalleScreen> createState() =>
+      _SubpedidoItemDetalleScreenState();
 }
 
-class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetalleScreen> {
+class _SubpedidoItemDetalleScreenState
+    extends ConsumerState<SubpedidoItemDetalleScreen> {
   /// Estados en que el backend acepta modificar el ítem — hasta EN_CARGA
   /// (mientras la mercadería no salió). CONTROL/CONTROLADO quedan bloqueados
   /// en el backend por ahora (ver subpedido_cambiar_producto_service.py).
-  static const _estadosSubpedidoEditables = {'BORRADOR', 'CONFIRMADO', 'PICKING', 'EN_CARGA'};
+  static const _estadosSubpedidoEditables = {
+    'BORRADOR',
+    'CONFIRMADO',
+    'PICKING',
+    'EN_CARGA',
+  };
   static const _estadosEnControl = {'CONTROL', 'CONTROLADO'};
 
   late SubpedidoItemResumen _item = widget.item;
@@ -70,14 +85,17 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
 
   /// ¿Modificar este ítem puede mover producto ya pickeado?
   bool get _conPicking =>
-      item.tienePicking || widget.estadoSubpedido == 'PICKING' || widget.estadoSubpedido == 'EN_CARGA';
+      item.tienePicking ||
+      widget.estadoSubpedido == 'PICKING' ||
+      widget.estadoSubpedido == 'EN_CARGA';
 
   void _snack(String texto) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
 
-  String _textoTareas(int tareas) =>
-      tareas > 0 ? ' Lo ya pickeado se envió a reacomodo ($tareas tarea${tareas != 1 ? 's' : ''}).' : '';
+  String _textoTareas(int tareas) => tareas > 0
+      ? ' Lo ya pickeado se envió a reacomodo ($tareas tarea${tareas != 1 ? 's' : ''}).'
+      : '';
 
   /// Vuelve a leer el ítem (después de cambiar la cantidad) y refresca la
   /// lista de atrás.
@@ -86,8 +104,12 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     ref.invalidate(itemSeguimientoProvider(idItem));
     ref.invalidate(itemFaltanteProvider((item.idPedidoSubpedido, idItem)));
     try {
-      final items = await ref.read(pedidosRepositoryProvider).itemsDe(item.idPedidoSubpedido);
-      final actualizado = items.where((i) => i.idPedidoSubpedidoItem == idItem).firstOrNull;
+      final items = await ref
+          .read(pedidosRepositoryProvider)
+          .itemsDe(item.idPedidoSubpedido);
+      final actualizado = items
+          .where((i) => i.idPedidoSubpedidoItem == idItem)
+          .firstOrNull;
       if (actualizado != null && mounted) setState(() => _item = actualizado);
     } catch (_) {
       // el cambio ya se hizo; si falla la relectura queda el dato viejo en pantalla
@@ -118,22 +140,32 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => const BuscarProductoSheet(),
     );
-    if (producto == null || !mounted || producto.idProducto == item.idProducto) return;
+    if (producto == null || !mounted || producto.idProducto == item.idProducto)
+      return;
 
     await _ejecutar(() async {
       final repo = ref.read(pedidosRepositoryProvider);
       final unidades = await repo.unidadesVenta(producto.idProducto);
       if (!mounted) return;
       if (unidades.isEmpty) {
-        setState(() => _error = 'Ese producto no tiene ninguna unidad habilitada para la venta.');
+        setState(
+          () => _error =
+              'Ese producto no tiene ninguna unidad habilitada para la venta.',
+        );
         return;
       }
       // Misma unidad si el producto nuevo la admite; si hay una sola, esa; si no, se pregunta.
-      UnidadVenta? unidad = unidades.where((u) => u.idUnidad == item.idUnidad).firstOrNull;
-      unidad ??= unidades.length == 1 ? unidades.first : await _elegirUnidad(unidades);
+      UnidadVenta? unidad = unidades
+          .where((u) => u.idUnidad == item.idUnidad)
+          .firstOrNull;
+      unidad ??= unidades.length == 1
+          ? unidades.first
+          : await _elegirUnidad(unidades);
       if (unidad == null || !mounted) return;
 
       final ok = await showDialog<bool>(
@@ -147,8 +179,14 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
             '${_conPicking ? '\n\nLo que ya se pickeó del producto anterior se manda a REACOMODO y el producto nuevo entra a picking.' : ''}',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
-            TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Cambiar')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Cambiar'),
+            ),
           ],
         ),
       );
@@ -167,16 +205,23 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
       final idNuevo = resultado.idItemNuevo ?? item.idPedidoSubpedidoItem;
       try {
         final items = await repo.itemsDe(item.idPedidoSubpedido);
-        nuevo = items.where((i) => i.idPedidoSubpedidoItem == idNuevo).firstOrNull;
+        nuevo = items
+            .where((i) => i.idPedidoSubpedidoItem == idNuevo)
+            .firstOrNull;
       } catch (_) {
         nuevo = null;
       }
       if (!mounted) return;
-      _snack('Producto cambiado a ${producto.nombre}.${_textoTareas(resultado.tareas)}');
+      _snack(
+        'Producto cambiado a ${producto.nombre}.${_textoTareas(resultado.tareas)}',
+      );
       if (nuevo != null) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<bool>(
-            builder: (_) => SubpedidoItemDetalleScreen(item: nuevo!, estadoSubpedido: widget.estadoSubpedido),
+            builder: (_) => SubpedidoItemDetalleScreen(
+              item: nuevo!,
+              estadoSubpedido: widget.estadoSubpedido,
+            ),
           ),
         );
       } else {
@@ -188,7 +233,9 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
   Future<UnidadVenta?> _elegirUnidad(List<UnidadVenta> unidades) {
     return showModalBottomSheet<UnidadVenta>(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -196,14 +243,22 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
-              child: Text('¿En qué unidad?',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.text)),
+              child: Text(
+                '¿En qué unidad?',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  color: AppColors.text,
+                ),
+              ),
             ),
-            ...unidades.map((u) => ListTile(
-                  title: Text(u.etiqueta),
-                  subtitle: u.esBase ? const Text('Unidad base') : null,
-                  onTap: () => Navigator.of(context).pop(u),
-                )),
+            ...unidades.map(
+              (u) => ListTile(
+                title: Text(u.etiqueta),
+                subtitle: u.esBase ? const Text('Unidad base') : null,
+                onTap: () => Navigator.of(context).pop(u),
+              ),
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -229,17 +284,18 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     final reduce = nueva < item.cantidad;
     final impacto = reduce
         ? (_conPicking
-            ? 'Si ya se pickeó más de ${_fmtCantidad(nueva)} $_unidadNuestra, la diferencia se manda a REACOMODO '
-                '(tarea de despickeo para el picker, o devolución si ya se cargó al camión).'
-            : 'Se libera la reserva de la diferencia.')
+              ? 'Si ya se pickeó más de ${_fmtCantidad(nueva)} $_unidadNuestra, la diferencia se manda a REACOMODO '
+                    '(tarea de despickeo para el picker, o devolución si ya se cargó al camión).'
+              : 'Se libera la reserva de la diferencia.')
         : (_conPicking
-            ? 'La diferencia (${_fmtCantidad(nueva - item.cantidad)} $_unidadNuestra) entra a picking.'
-            : 'Se reserva la diferencia si hay stock.');
+              ? 'La diferencia (${_fmtCantidad(nueva - item.cantidad)} $_unidadNuestra) entra a picking.'
+              : 'Se reserva la diferencia si hay stock.');
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => _ConfirmacionFuerteDialog(
         titulo: 'Confirmar cambio de cantidad',
-        resumen: '${item.productoNombre}\n$_cantidadTexto → ${_fmtCantidad(nueva)} $_unidadNuestra',
+        resumen:
+            '${item.productoNombre}\n$_cantidadTexto → ${_fmtCantidad(nueva)} $_unidadNuestra',
         impacto: impacto,
         botonConfirmar: 'Cambiar cantidad',
       ),
@@ -247,11 +303,15 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     if (ok != true || !mounted) return;
 
     await _ejecutar(() async {
-      final tareas = await ref.read(pedidosRepositoryProvider).cambiarCantidadItem(item: item, cantidad: nueva);
+      final tareas = await ref
+          .read(pedidosRepositoryProvider)
+          .cambiarCantidadItem(item: item, cantidad: nueva);
       if (!mounted) return;
       await _recargarItem(item.idPedidoSubpedidoItem);
       if (!mounted) return;
-      _snack('Cantidad actualizada a ${_fmtCantidad(nueva)} $_unidadNuestra.${_textoTareas(tareas)}');
+      _snack(
+        'Cantidad actualizada a ${_fmtCantidad(nueva)} $_unidadNuestra.${_textoTareas(tareas)}',
+      );
     });
   }
 
@@ -267,30 +327,36 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => _ConfirmacionFuerteDialog(
-        titulo: esEntregar ? 'Entregar solo lo disponible' : 'Comprar fuera lo que falta',
+        titulo: esEntregar
+            ? 'Entregar solo lo disponible'
+            : 'Comprar fuera lo que falta',
         resumen: esEntregar
             ? '${item.productoNombre}\n$_cantidadTexto → $disp $_unidadNuestra'
             : '${item.productoNombre}\n$falta $_unidadNuestra se compran fuera',
         impacto: esEntregar
             ? 'La cantidad del ítem pasa a ser $disp $_unidadNuestra y no se espera stock para el resto. '
-                'Si ya está todo pickeado, el subpedido sigue a control.'
+                  'Si ya está todo pickeado, el subpedido sigue a control.'
             : (f.disponible > 0
-                ? 'Se entregan $disp $_unidadNuestra del depósito y los $falta que faltan quedan como compra '
-                    'externa (se dan por completados y se avisa a Compras).'
-                : 'Todo el ítem queda como compra externa: se da por completado y se avisa a Compras.'),
+                  ? 'Se entregan $disp $_unidadNuestra del depósito y los $falta que faltan quedan como compra '
+                        'externa (se dan por completados y se avisa a Compras).'
+                  : 'Todo el ítem queda como compra externa: se da por completado y se avisa a Compras.'),
         botonConfirmar: esEntregar ? 'Entregar $disp' : 'Comprar fuera',
       ),
     );
     if (ok != true || !mounted) return;
 
     await _ejecutar(() async {
-      await ref.read(pedidosRepositoryProvider).resolverFaltante(item, accion: accion);
+      await ref
+          .read(pedidosRepositoryProvider)
+          .resolverFaltante(item, accion: accion);
       if (!mounted) return;
       await _recargarItem(item.idPedidoSubpedidoItem);
       if (!mounted) return;
-      _snack(esEntregar
-          ? 'Listo: se entregan $disp $_unidadNuestra.'
-          : 'Listo: $falta $_unidadNuestra quedan para comprar fuera.');
+      _snack(
+        esEntregar
+            ? 'Listo: se entregan $disp $_unidadNuestra.'
+            : 'Listo: $falta $_unidadNuestra quedan para comprar fuera.',
+      );
     });
   }
 
@@ -318,31 +384,37 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     );
     if (cantidad == null || !mounted) return;
 
-    final todo = (pendiente - cantidad).abs() < 0.0005 && item.cantidadPickeada <= 0;
+    final todo =
+        (pendiente - cantidad).abs() < 0.0005 && item.cantidadPickeada <= 0;
     final resto = item.cantidad - cantidad;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => _ConfirmacionFuerteDialog(
         titulo: 'Compra externa',
-        resumen: '${item.productoNombre}\n${_fmtCantidad(cantidad)} $_unidadNuestra se compran fuera',
+        resumen:
+            '${item.productoNombre}\n${_fmtCantidad(cantidad)} $_unidadNuestra se compran fuera',
         impacto: todo
             ? 'Todo el ítem queda como compra externa: no se pickea del depósito, se da por completado '
-                'y se avisa a Compras. Se libera la reserva de stock.'
+                  'y se avisa a Compras. Se libera la reserva de stock.'
             : '${_fmtCantidad(cantidad)} $_unidadNuestra quedan como compra externa (completado, se avisa a Compras) '
-                'y del depósito se entregan ${_fmtCantidad(resto)} $_unidadNuestra. Se libera la reserva del resto.',
+                  'y del depósito se entregan ${_fmtCantidad(resto)} $_unidadNuestra. Se libera la reserva del resto.',
         botonConfirmar: 'Comprar fuera',
       ),
     );
     if (ok != true || !mounted) return;
 
     await _ejecutar(() async {
-      await ref.read(pedidosRepositoryProvider).compraExternaCantidad(item, cantidad);
+      await ref
+          .read(pedidosRepositoryProvider)
+          .compraExternaCantidad(item, cantidad);
       if (!mounted) return;
       await _recargarItem(item.idPedidoSubpedidoItem);
       if (!mounted) return;
-      _snack(todo
-          ? 'Listo: todo el ítem quedó como compra externa.'
-          : 'Listo: ${_fmtCantidad(cantidad)} $_unidadNuestra quedaron como compra externa.');
+      _snack(
+        todo
+            ? 'Listo: todo el ítem quedó como compra externa.'
+            : 'Listo: ${_fmtCantidad(cantidad)} $_unidadNuestra quedaron como compra externa.',
+      );
     });
   }
 
@@ -352,7 +424,9 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => const BuscarProductoSheet(),
     );
     if (producto == null || !mounted) return;
@@ -363,21 +437,33 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
 
     List<UnidadVenta> unidades;
     try {
-      unidades = await ref.read(pedidosRepositoryProvider).unidadesVenta(producto.idProducto);
+      unidades = await ref
+          .read(pedidosRepositoryProvider)
+          .unidadesVenta(producto.idProducto);
     } catch (e) {
       if (mounted) setState(() => _error = describeError(e));
       return;
     }
     if (!mounted) return;
     if (unidades.isEmpty) {
-      setState(() => _error = 'Ese producto no tiene ninguna unidad habilitada para la venta.');
+      setState(
+        () => _error =
+            'Ese producto no tiene ninguna unidad habilitada para la venta.',
+      );
       return;
     }
     // Base primero; si hay una sola se usa esa, si no se pregunta.
-    unidades = [...unidades.where((u) => u.esBase), ...unidades.where((u) => !u.esBase)];
-    final unidad = unidades.length == 1 ? unidades.first : await _elegirUnidad(unidades);
+    unidades = [
+      ...unidades.where((u) => u.esBase),
+      ...unidades.where((u) => !u.esBase),
+    ];
+    final unidad = unidades.length == 1
+        ? unidades.first
+        : await _elegirUnidad(unidades);
     if (unidad == null || !mounted) return;
-    final etiquetaU = (unidad.simbolo?.isNotEmpty ?? false) ? unidad.simbolo! : unidad.nombre;
+    final etiquetaU = (unidad.simbolo?.isNotEmpty ?? false)
+        ? unidad.simbolo!
+        : unidad.nombre;
 
     final cantidad = await showDialog<double>(
       context: context,
@@ -386,7 +472,8 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
         unidad: etiquetaU,
         permiteDecimales: unidad.permiteDecimales,
         titulo: 'Cantidad de ${producto.nombre}',
-        ayuda: 'Faltan ${_fmtCantidad(f.faltante)} $_unidadNuestra de ${item.productoNombre}',
+        ayuda:
+            'Faltan ${_fmtCantidad(f.faltante)} $_unidadNuestra de ${item.productoNombre}',
       ),
     );
     if (cantidad == null || !mounted) return;
@@ -401,7 +488,7 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
             : '${item.productoNombre} → ${_fmtCantidad(cantidad)} $etiquetaU de ${producto.nombre}',
         impacto: f.disponible > 0
             ? 'Se entregan $disp $_unidadNuestra de ${item.productoNombre} y se agrega ${producto.nombre} '
-                'por lo que falta (queda con lo que pidió el cliente).'
+                  'por lo que falta (queda con lo que pidió el cliente).'
             : 'No hay nada de ${item.productoNombre}: el ítem se reemplaza entero por ${producto.nombre}.',
         botonConfirmar: 'Reemplazar',
       ),
@@ -409,7 +496,9 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     if (ok != true || !mounted) return;
 
     await _ejecutar(() async {
-      await ref.read(pedidosRepositoryProvider).resolverFaltante(
+      await ref
+          .read(pedidosRepositoryProvider)
+          .resolverFaltante(
             item,
             accion: 'reemplazar',
             idProducto: producto.idProducto,
@@ -445,10 +534,14 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     if (ok != true || !mounted) return;
 
     await _ejecutar(() async {
-      final tareas = await ref.read(pedidosRepositoryProvider).eliminarItem(item);
+      final tareas = await ref
+          .read(pedidosRepositoryProvider)
+          .eliminarItem(item);
       ref.invalidate(subpedidoItemsProvider(item.idPedidoSubpedido));
       if (!mounted) return;
-      _snack('${item.productoNombre} eliminado del subpedido.${_textoTareas(tareas)}');
+      _snack(
+        '${item.productoNombre} eliminado del subpedido.${_textoTareas(tareas)}',
+      );
       Navigator.of(context).pop(true);
     });
   }
@@ -458,12 +551,15 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
   Future<void> _agregarObsGlobal() async {
     ObsGlobalesItem ctx;
     try {
-      ctx = await ref.read(itemObsGlobalesProvider(item.idPedidoSubpedidoItem).future);
+      ctx = await ref.read(
+        itemObsGlobalesProvider(item.idPedidoSubpedidoItem).future,
+      );
     } catch (_) {
       ctx = ObsGlobalesItem(items: const [], tieneSucursal: false);
     }
     if (!mounted) return;
-    final productoCliente = ctx.productoCliente ?? item.productoClienteFinal ?? item.productoNombre;
+    final productoCliente =
+        ctx.productoCliente ?? item.productoClienteFinal ?? item.productoNombre;
 
     final texto = await showDialog<String>(
       context: context,
@@ -476,7 +572,9 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     if (ctx.tieneSucursal) {
       final elegido = await showModalBottomSheet<bool>(
         context: context,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
         builder: (context) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -484,21 +582,37 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
             children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
-                child: Text('¿A quién aplica?',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.text)),
+                child: Text(
+                  '¿A quién aplica?',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppColors.text,
+                  ),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('Se va a mostrar cada vez que pidan "$productoCliente".',
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                child: Text(
+                  'Se va a mostrar cada vez que pidan "$productoCliente".',
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
               ),
               ListTile(
-                leading: const Icon(Icons.store_outlined, color: AppColors.accentDark),
-                title: Text('Solo esta sucursal${ctx.sucursalPedido != null ? ' (${ctx.sucursalPedido})' : ''}'),
+                leading: const Icon(
+                  Icons.store_outlined,
+                  color: AppColors.accentDark,
+                ),
+                title: Text(
+                  'Solo esta sucursal${ctx.sucursalPedido != null ? ' (${ctx.sucursalPedido})' : ''}',
+                ),
                 onTap: () => Navigator.of(context).pop(false),
               ),
               ListTile(
-                leading: const Icon(Icons.apartment_outlined, color: AppColors.accentDark),
+                leading: const Icon(
+                  Icons.apartment_outlined,
+                  color: AppColors.accentDark,
+                ),
                 title: const Text('Todas las sucursales del cliente'),
                 onTap: () => Navigator.of(context).pop(true),
               ),
@@ -512,14 +626,20 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     }
 
     await _ejecutar(() async {
-      await ref.read(pedidosRepositoryProvider).crearObsGlobal(
+      await ref
+          .read(pedidosRepositoryProvider)
+          .crearObsGlobal(
             idPedidoSubpedidoItem: item.idPedidoSubpedidoItem,
             observacion: texto.trim(),
             todasSucursales: todas,
           );
       ref.invalidate(itemObsGlobalesProvider(item.idPedidoSubpedidoItem));
       if (!mounted) return;
-      _snack(todas ? 'Observación guardada para todas las sucursales.' : 'Observación guardada para esta sucursal.');
+      _snack(
+        todas
+            ? 'Observación guardada para todas las sucursales.'
+            : 'Observación guardada para esta sucursal.',
+      );
     });
   }
 
@@ -528,7 +648,9 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
   @override
   Widget build(BuildContext context) {
     final usuario = ref.watch(authControllerProvider).value;
-    bool tiene(String p) => (usuario?.tienePermiso(_permisoEditar) ?? false) && (usuario?.tienePermiso(p) ?? false);
+    bool tiene(String p) =>
+        (usuario?.tienePermiso(_permisoEditar) ?? false) &&
+        (usuario?.tienePermiso(p) ?? false);
     final pProducto = tiene(_permisoCambiarProducto);
     final pCantidad = tiene(_permisoCambiarCantidad);
     final pEliminar = tiene(_permisoEliminar);
@@ -536,16 +658,33 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
     final pCompra = tiene(_permisoCompraExterna);
     final hayAcciones = pProducto || pCantidad || pEliminar || pObs || pCompra;
 
-    final estadoOk = widget.estadoSubpedido == null || _estadosSubpedidoEditables.contains(widget.estadoSubpedido);
-    final String? motivoBloqueo = _estadosEnControl.contains(widget.estadoSubpedido)
+    final estadoOk =
+        widget.estadoSubpedido == null ||
+        _estadosSubpedidoEditables.contains(widget.estadoSubpedido);
+    final String? motivoBloqueo =
+        _estadosEnControl.contains(widget.estadoSubpedido)
         ? 'El subpedido está en control — por ahora no se puede modificar en este estado.'
         : !estadoOk
-            ? 'El subpedido está en ${widget.estadoSubpedido} — la mercadería ya salió, no se puede modificar.'
-            : null;
-    final hayCliente = item.tieneDatosCliente || item.marcaCliente != null || item.observacionCliente != null;
-    final seguimiento = ref.watch(itemSeguimientoProvider(item.idPedidoSubpedidoItem));
-    final obsGlobales = ref.watch(itemObsGlobalesProvider(item.idPedidoSubpedidoItem)).value;
-    final faltante = ref.watch(itemFaltanteProvider((item.idPedidoSubpedido, item.idPedidoSubpedidoItem))).value;
+        ? 'El subpedido está en ${widget.estadoSubpedido} — la mercadería ya salió, no se puede modificar.'
+        : null;
+    final hayCliente =
+        item.tieneDatosCliente ||
+        item.marcaCliente != null ||
+        item.observacionCliente != null;
+    final seguimiento = ref.watch(
+      itemSeguimientoProvider(item.idPedidoSubpedidoItem),
+    );
+    final obsGlobales = ref
+        .watch(itemObsGlobalesProvider(item.idPedidoSubpedidoItem))
+        .value;
+    final faltante = ref
+        .watch(
+          itemFaltanteProvider((
+            item.idPedidoSubpedido,
+            item.idPedidoSubpedidoItem,
+          )),
+        )
+        .value;
     final hayFaltante = faltante?.hayFaltante ?? false;
 
     // Bloqueado por estado: el menú igual se muestra, y al elegir una acción
@@ -563,7 +702,10 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
       appBar: AppBar(
         title: const Text('Detalle del ítem'),
         bottom: _guardando
-            ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(2),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
             : null,
         actions: [
           if (hayAcciones)
@@ -577,13 +719,16 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                   case 'cantidad':
                     accion(_cambiarCantidad);
                   case 'f_entregar':
-                    if (!_guardando && faltante != null) _resolverFaltante(faltante, 'entregar_disponible');
+                    if (!_guardando && faltante != null)
+                      _resolverFaltante(faltante, 'entregar_disponible');
                   case 'f_reemplazar':
-                    if (!_guardando && faltante != null) _reemplazarFaltante(faltante);
+                    if (!_guardando && faltante != null)
+                      _reemplazarFaltante(faltante);
                   case 'compra_ext':
                     accion(_compraExterna);
                   case 'f_compra':
-                    if (!_guardando && faltante != null) _resolverFaltante(faltante, 'compra_externa');
+                    if (!_guardando && faltante != null)
+                      _resolverFaltante(faltante, 'compra_externa');
                   case 'eliminar':
                     accion(_eliminar);
                   case 'obs':
@@ -608,7 +753,10 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                     value: 'f_entregar',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.check_circle_outline, color: AppColors.alertTx),
+                      leading: Icon(
+                        Icons.check_circle_outline,
+                        color: AppColors.alertTx,
+                      ),
                       title: Text('Entregar solo lo disponible'),
                     ),
                   ),
@@ -617,7 +765,10 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                     value: 'f_reemplazar',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.find_replace, color: AppColors.alertTx),
+                      leading: Icon(
+                        Icons.find_replace,
+                        color: AppColors.alertTx,
+                      ),
                       title: Text('Reemplazar lo que falta'),
                     ),
                   ),
@@ -626,13 +777,19 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                     value: 'f_compra',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.shopping_cart_outlined, color: AppColors.alertTx),
+                      leading: Icon(
+                        Icons.shopping_cart_outlined,
+                        color: AppColors.alertTx,
+                      ),
                       title: Text('Comprar fuera lo que falta'),
                     ),
                   ),
-                if (hayFaltante && (pCantidad || pProducto || pCompra)) const PopupMenuDivider(),
+                if (hayFaltante && (pCantidad || pProducto || pCompra))
+                  const PopupMenuDivider(),
                 // Compra externa de una cantidad: si todavía queda algo sin pickear.
-                if (pCompra && !item.compraExterna && item.cantidad - item.cantidadPickeada > 0.0005)
+                if (pCompra &&
+                    !item.compraExterna &&
+                    item.cantidad - item.cantidadPickeada > 0.0005)
                   const PopupMenuItem(
                     value: 'compra_ext',
                     child: ListTile(
@@ -665,8 +822,14 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                     value: 'eliminar',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.delete_outline, color: AppColors.erTx),
-                      title: Text('Eliminar del subpedido', style: TextStyle(color: AppColors.erTx)),
+                      leading: Icon(
+                        Icons.delete_outline,
+                        color: AppColors.erTx,
+                      ),
+                      title: Text(
+                        'Eliminar del subpedido',
+                        style: TextStyle(color: AppColors.erTx),
+                      ),
                     ),
                   ),
                 ],
@@ -701,8 +864,12 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
           ref.invalidate(itemObsGlobalesProvider(id));
           await Future.wait([
             _recargarItem(id),
-            ref.read(itemSeguimientoProvider(id).future).then<void>((_) {}, onError: (_) {}),
-            ref.read(itemObsGlobalesProvider(id).future).then<void>((_) {}, onError: (_) {}),
+            ref
+                .read(itemSeguimientoProvider(id).future)
+                .then<void>((_) {}, onError: (_) {}),
+            ref
+                .read(itemObsGlobalesProvider(id).future)
+                .then<void>((_) {}, onError: (_) {}),
             ref
                 .read(itemFaltanteProvider((item.idPedidoSubpedido, id)).future)
                 .then<void>((_) {}, onError: (_) {}),
@@ -712,14 +879,22 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
           // Siempre desplazable (aunque el contenido entre en pantalla): si no,
           // el gesto de tirar hacia abajo no hace nada. El rebote da la
           // sensación de "estirar" como en Instagram.
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           padding: const EdgeInsets.all(20),
           children: [
             if (_error != null) ...[
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppColors.erBg, borderRadius: BorderRadius.circular(12)),
-                child: Text(_error!, style: const TextStyle(color: AppColors.erTx, fontSize: 13)),
+                decoration: BoxDecoration(
+                  color: AppColors.erBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.erTx, fontSize: 13),
+                ),
               ),
               const SizedBox(height: 14),
             ],
@@ -731,12 +906,20 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                 onEntregar: pCantidad && faltante.disponible > 0 && !_guardando
                     ? () => _resolverFaltante(faltante, 'entregar_disponible')
                     : null,
-                onReemplazar: pProducto && !_guardando ? () => _reemplazarFaltante(faltante) : null,
-                onComprarFuera: pCompra && !_guardando ? () => _resolverFaltante(faltante, 'compra_externa') : null,
+                onReemplazar: pProducto && !_guardando
+                    ? () => _reemplazarFaltante(faltante)
+                    : null,
+                onComprarFuera: pCompra && !_guardando
+                    ? () => _resolverFaltante(faltante, 'compra_externa')
+                    : null,
               ),
               const SizedBox(height: 14),
             ] else if (item.pickeoIncompleto) ...[
-              _AvisoPickingParcial(item: item, unidad: _unidadNuestra, onEntregar: null),
+              _AvisoPickingParcial(
+                item: item,
+                unidad: _unidadNuestra,
+                onEntregar: null,
+              ),
               const SizedBox(height: 14),
             ],
             if (hayCliente) ...[
@@ -745,11 +928,21 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                 titulo: 'LO QUE PIDE EL CLIENTE',
                 color: AppColors.muted,
                 filas: [
-                  _Fila('Producto', item.productoClienteFinal ?? item.productoNombre, destacado: true),
-                  if (item.marcaCliente != null) _Fila('Marca', item.marcaCliente!),
+                  _Fila(
+                    'Producto',
+                    item.productoClienteFinal ?? item.productoNombre,
+                    destacado: true,
+                  ),
+                  if (item.marcaCliente != null)
+                    _Fila('Marca', item.marcaCliente!),
                   _Fila('Unidad', item.unidadClienteFinal ?? _unidadNuestra),
                   _Fila('Cantidad', _cantidadTexto),
-                  if (item.observacionCliente != null) _Fila('Observación', item.observacionCliente!, resaltado: true),
+                  if (item.observacionCliente != null)
+                    _Fila(
+                      'Observación',
+                      item.observacionCliente!,
+                      resaltado: true,
+                    ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -759,12 +952,23 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
               titulo: 'LO QUE SE LE ENTREGA',
               color: AppColors.accentDark,
               filas: [
-                _Fila('Producto', item.productoNombre,
-                    destacado: true, detalle: (item.codigoInterno?.isNotEmpty ?? false) ? item.codigoInterno : null),
+                _Fila(
+                  'Producto',
+                  item.productoNombre,
+                  destacado: true,
+                  detalle: (item.codigoInterno?.isNotEmpty ?? false)
+                      ? item.codigoInterno
+                      : null,
+                ),
                 if (item.marcaPropia != null) _Fila('Marca', item.marcaPropia!),
                 _Fila('Unidad', _unidadNuestra),
                 _Fila('Cantidad', _cantidadTexto, destacado: true),
-                if (item.observacionPropia != null) _Fila('Observación', item.observacionPropia!, resaltado: true),
+                if (item.observacionPropia != null)
+                  _Fila(
+                    'Observación',
+                    item.observacionPropia!,
+                    resaltado: true,
+                  ),
               ],
             ),
             const SizedBox(height: 14),
@@ -777,7 +981,10 @@ class _SubpedidoItemDetalleScreenState extends ConsumerState<SubpedidoItemDetall
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-                error: (e, _) => Text(describeError(e), style: const TextStyle(color: AppColors.erTx, fontSize: 13)),
+                error: (e, _) => Text(
+                  describeError(e),
+                  style: const TextStyle(color: AppColors.erTx, fontSize: 13),
+                ),
                 data: (s) => _SeguimientoCard(seguimiento: s),
               ),
             if (obsGlobales != null && obsGlobales.items.isNotEmpty) ...[
@@ -815,8 +1022,14 @@ class _CompraExternaCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Compra externa',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.okTx)),
+                Text(
+                  'Compra externa',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.okTx,
+                  ),
+                ),
                 SizedBox(height: 2),
                 Text(
                   'Se compra fuera: no se pickea del depósito y se da por completado. Compras ya fue avisado.',
@@ -849,78 +1062,100 @@ class _SeguimientoCard extends StatelessWidget {
 
     // Reservado solo mientras no se haya pickeado nada (después se "consume").
     if (s.reservado > 0 && s.pickeado == 0) {
-      pasos.add(_Paso(
-        icono: Icons.lock_outline,
-        color: AppColors.accent,
-        titulo: 'Reservado',
-        valor: q(s.reservado),
-        detalle: s.aPickear > 0 ? 'Esperando que lo pickeen' : 'Apartado en stock para este pedido',
-      ));
+      pasos.add(
+        _Paso(
+          icono: Icons.lock_outline,
+          color: AppColors.accent,
+          titulo: 'Reservado',
+          valor: q(s.reservado),
+          detalle: s.aPickear > 0
+              ? 'Esperando que lo pickeen'
+              : 'Apartado en stock para este pedido',
+        ),
+      );
     }
     if (s.pickeado > 0) {
-      pasos.add(_Paso(
-        icono: Icons.shopping_basket_outlined,
-        color: AppColors.accent,
-        titulo: 'Pickeado',
-        valor: q(s.pickeado),
-        lineas: [
-          for (final c in s.cajones)
-            c.contenedor == null
-                ? 'Sin cajón · ${q(c.cantidad)}'
-                : 'Cajón ${c.contenedor}${c.ubicacion != null ? ' (${c.ubicacion})' : ''} · ${q(c.cantidad)}',
-        ],
-      ));
+      pasos.add(
+        _Paso(
+          icono: Icons.shopping_basket_outlined,
+          color: AppColors.accent,
+          titulo: 'Pickeado',
+          valor: q(s.pickeado),
+          lineas: [
+            for (final c in s.cajones)
+              c.contenedor == null
+                  ? 'Sin cajón · ${q(c.cantidad)}'
+                  : 'Cajón ${c.contenedor}${c.ubicacion != null ? ' (${c.ubicacion})' : ''} · ${q(c.cantidad)}',
+          ],
+        ),
+      );
     }
     if (s.pickeado > 0 && s.aPickear > 0) {
-      pasos.add(_Paso(
-        icono: Icons.hourglass_bottom,
-        color: AppColors.waTx,
-        titulo: 'Falta pickear',
-        valor: q(s.aPickear),
-      ));
+      pasos.add(
+        _Paso(
+          icono: Icons.hourglass_bottom,
+          color: AppColors.waTx,
+          titulo: 'Falta pickear',
+          valor: q(s.aPickear),
+        ),
+      );
     }
     if (s.aReacomodo > 0) {
-      pasos.add(_Paso(
-        icono: Icons.undo,
-        color: AppColors.alertTx,
-        titulo: 'Vuelve a reacomodo',
-        valor: q(s.aReacomodo),
-        detalle: 'Tarea de despickeo pendiente',
-      ));
+      pasos.add(
+        _Paso(
+          icono: Icons.undo,
+          color: AppColors.alertTx,
+          titulo: 'Vuelve a reacomodo',
+          valor: q(s.aReacomodo),
+          detalle: 'Tarea de despickeo pendiente',
+        ),
+      );
     }
-    if (control != null && (control.aprobado > 0 || control.rechazado > 0 || control.enCurso)) {
-      pasos.add(_Paso(
-        icono: Icons.fact_check_outlined,
-        color: control.rechazado > 0 ? AppColors.erTx : const Color(0xFF16A34A),
-        titulo: control.enCurso && control.pendientes > 0 ? 'Controlando' : 'Controlado',
-        valor: q(control.aprobado),
-        lineas: [
-          if (control.rechazado > 0) 'Rechazado: ${q(control.rechazado)}',
-          if (control.enCurso && control.pendientes > 0) 'Control en curso',
-        ],
-      ));
+    if (control != null &&
+        (control.aprobado > 0 || control.rechazado > 0 || control.enCurso)) {
+      pasos.add(
+        _Paso(
+          icono: Icons.fact_check_outlined,
+          color: control.rechazado > 0
+              ? AppColors.erTx
+              : const Color(0xFF16A34A),
+          titulo: control.enCurso && control.pendientes > 0
+              ? 'Controlando'
+              : 'Controlado',
+          valor: q(control.aprobado),
+          lineas: [
+            if (control.rechazado > 0) 'Rechazado: ${q(control.rechazado)}',
+            if (control.enCurso && control.pendientes > 0) 'Control en curso',
+          ],
+        ),
+      );
     }
     if (carga != null && (carga.cargado > 0 || carga.completa)) {
-      pasos.add(_Paso(
-        icono: Icons.local_shipping_outlined,
-        color: AppColors.accent,
-        titulo: 'Cargado en el móvil',
-        valor: q(carga.cargado),
-        detalle: carga.completa ? null : 'Carga en curso',
-      ));
+      pasos.add(
+        _Paso(
+          icono: Icons.local_shipping_outlined,
+          color: AppColors.accent,
+          titulo: 'Cargado en el móvil',
+          valor: q(carga.cargado),
+          detalle: carga.completa ? null : 'Carga en curso',
+        ),
+      );
     }
     if (entrega != null && (entrega.entregado || entrega.enCamino)) {
       final f = entrega.fecha;
       String dos(int n) => n.toString().padLeft(2, '0');
-      pasos.add(_Paso(
-        icono: entrega.entregado ? Icons.check_circle : Icons.route_outlined,
-        color: entrega.entregado ? const Color(0xFF16A34A) : AppColors.accent,
-        titulo: entrega.entregado ? 'Entregado' : 'En camino',
-        lineas: [
-          if (f != null) '${dos(f.day)}/${dos(f.month)}/${f.year} ${dos(f.hour)}:${dos(f.minute)}',
-          if (entrega.vehiculo != null) entrega.vehiculo!,
-        ],
-      ));
+      pasos.add(
+        _Paso(
+          icono: entrega.entregado ? Icons.check_circle : Icons.route_outlined,
+          color: entrega.entregado ? const Color(0xFF16A34A) : AppColors.accent,
+          titulo: entrega.entregado ? 'Entregado' : 'En camino',
+          lineas: [
+            if (f != null)
+              '${dos(f.day)}/${dos(f.month)}/${f.year} ${dos(f.hour)}:${dos(f.minute)}',
+            if (entrega.vehiculo != null) entrega.vehiculo!,
+          ],
+        ),
+      );
     }
 
     return Container(
@@ -929,7 +1164,11 @@ class _SeguimientoCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -941,7 +1180,12 @@ class _SeguimientoCard extends StatelessWidget {
               SizedBox(width: 6),
               Text(
                 '¿EN QUÉ ANDA?',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.accentDark),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.accentDark,
+                ),
               ),
             ],
           ),
@@ -952,7 +1196,8 @@ class _SeguimientoCard extends StatelessWidget {
               style: TextStyle(fontSize: 14, color: AppColors.muted),
             )
           else
-            for (var i = 0; i < pasos.length; i++) _PasoTile(paso: pasos[i], ultimo: i == pasos.length - 1),
+            for (var i = 0; i < pasos.length; i++)
+              _PasoTile(paso: pasos[i], ultimo: i == pasos.length - 1),
         ],
       ),
     );
@@ -981,26 +1226,45 @@ class _ObsGlobalesAlerta extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: AppColors.alertTx, size: 22),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.alertTx,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  obs.length == 1 ? 'Ojo con este producto' : 'Ojo con este producto (${obs.length})',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.alertTx),
+                  obs.length == 1
+                      ? 'Ojo con este producto'
+                      : 'Ojo con este producto (${obs.length})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.alertTx,
+                  ),
                 ),
               ),
             ],
           ),
           for (final o in obs) ...[
             const SizedBox(height: 10),
-            Text(o.observacion,
-                style: const TextStyle(fontSize: 14, color: AppColors.text, fontWeight: FontWeight.w600)),
+            Text(
+              o.observacion,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 2),
             Text(
               [
-                o.todasSucursales ? 'Todas las sucursales' : 'Solo ${o.sucursalNombre ?? 'esta sucursal'}',
+                o.todasSucursales
+                    ? 'Todas las sucursales'
+                    : 'Solo ${o.sucursalNombre ?? 'esta sucursal'}',
                 if (o.creadoPor != null) o.creadoPor!,
-                if (o.creadoEn != null) '${dos(o.creadoEn!.day)}/${dos(o.creadoEn!.month)}/${o.creadoEn!.year}',
+                if (o.creadoEn != null)
+                  '${dos(o.creadoEn!.day)}/${dos(o.creadoEn!.month)}/${o.creadoEn!.year}',
               ].join(' · '),
               style: const TextStyle(fontSize: 12, color: AppColors.alertTx),
             ),
@@ -1040,16 +1304,22 @@ class _ObsGlobalDialogState extends State<_ObsGlobalDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text.rich(
-            TextSpan(children: [
-              const TextSpan(text: 'Para cuando el cliente pida '),
-              TextSpan(
-                text: '"${widget.productoCliente}"',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.text),
-              ),
-              const TextSpan(
-                text: ', sin importar qué producto le entreguemos. Aparece como alerta en cada pedido.',
-              ),
-            ]),
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Para cuando el cliente pida '),
+                TextSpan(
+                  text: '"${widget.productoCliente}"',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+                const TextSpan(
+                  text:
+                      ', sin importar qué producto le entreguemos. Aparece como alerta en cada pedido.',
+                ),
+              ],
+            ),
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 10),
@@ -1060,15 +1330,22 @@ class _ObsGlobalDialogState extends State<_ObsGlobalDialog> {
             minLines: 2,
             maxLength: 1000,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Ej: solo acepta calibre grande'),
+            decoration: const InputDecoration(
+              hintText: 'Ej: solo acepta calibre grande',
+            ),
             onChanged: (_) => setState(() {}),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
         TextButton(
-          onPressed: _ctrl.text.trim().isEmpty ? null : () => Navigator.of(context).pop(_ctrl.text.trim()),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: _ctrl.text.trim().isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_ctrl.text.trim()),
           child: const Text('Continuar'),
         ),
       ],
@@ -1115,10 +1392,14 @@ class _PasoTile extends StatelessWidget {
                 Container(
                   width: 30,
                   height: 30,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: paso.color.withValues(alpha: 0.12)),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: paso.color.withValues(alpha: 0.12),
+                  ),
                   child: Icon(paso.icono, size: 16, color: paso.color),
                 ),
-                if (!ultimo) Expanded(child: Container(width: 2, color: AppColors.border)),
+                if (!ultimo)
+                  Expanded(child: Container(width: 2, color: AppColors.border)),
               ],
             ),
           ),
@@ -1134,17 +1415,34 @@ class _PasoTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           paso.titulo,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
                         ),
                       ),
                       if (paso.valor != null)
-                        Text(paso.valor!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: paso.color)),
+                        Text(
+                          paso.valor!,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: paso.color,
+                          ),
+                        ),
                     ],
                   ),
                   for (final t in subtextos)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Text(t, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                      child: Text(
+                        t,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.muted,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -1181,39 +1479,57 @@ class _FaltanteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final disp = _fmtCantidad(faltante.disponible);
     final falta = _fmtCantidad(faltante.faltante);
-    final sinAcciones = onEntregar == null && onReemplazar == null && onComprarFuera == null;
+    final sinAcciones =
+        onEntregar == null && onReemplazar == null && onComprarFuera == null;
 
-    Widget boton(IconData icono, String texto, String detalle, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(
-                  children: [
-                    Icon(icono, color: AppColors.alertTx, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(texto,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
-                          Text(detalle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                        ],
+    Widget boton(
+      IconData icono,
+      String texto,
+      String detalle,
+      VoidCallback onTap,
+    ) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icono, color: AppColors.alertTx, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        texto,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
                       ),
-                    ),
-                    const Icon(Icons.chevron_right, color: AppColors.faint),
-                  ],
+                      Text(
+                        detalle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                const Icon(Icons.chevron_right, color: AppColors.faint),
+              ],
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1227,12 +1543,22 @@ class _FaltanteCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: AppColors.alertTx, size: 22),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.alertTx,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  pickingParcial ? 'Picking parcial: falta stock' : 'Falta stock',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.alertTx),
+                  pickingParcial
+                      ? 'Picking parcial: falta stock'
+                      : 'Falta stock',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.alertTx,
+                  ),
                 ),
               ),
             ],
@@ -1240,7 +1566,11 @@ class _FaltanteCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Hay $disp de ${_fmtCantidad(faltante.cantidad)} $unidad · faltan $falta.',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -1254,17 +1584,34 @@ class _FaltanteCard extends StatelessWidget {
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 'Pedile a un supervisor que lo resuelva.',
-                style: TextStyle(fontSize: 12, color: AppColors.muted, fontStyle: FontStyle.italic),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.muted,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           if (onEntregar != null)
-            boton(Icons.check_circle_outline, 'Entregar solo $disp $unidad', 'No se espera stock para el resto',
-                onEntregar!),
+            boton(
+              Icons.check_circle_outline,
+              'Entregar solo $disp $unidad',
+              'No se espera stock para el resto',
+              onEntregar!,
+            ),
           if (onReemplazar != null)
-            boton(Icons.find_replace, 'Reemplazar lo que falta', 'Completar con otro producto', onReemplazar!),
+            boton(
+              Icons.find_replace,
+              'Reemplazar lo que falta',
+              'Completar con otro producto',
+              onReemplazar!,
+            ),
           if (onComprarFuera != null)
-            boton(Icons.shopping_cart_outlined, 'Comprar fuera lo que falta',
-                'Se da por completado y se avisa a Compras', onComprarFuera!),
+            boton(
+              Icons.shopping_cart_outlined,
+              'Comprar fuera lo que falta',
+              'Se da por completado y se avisa a Compras',
+              onComprarFuera!,
+            ),
         ],
       ),
     );
@@ -1274,7 +1621,11 @@ class _FaltanteCard extends StatelessWidget {
 /// "Picking parcial": se pickeó menos de lo pedido porque no había stock
 /// para todo. Explica por qué el subpedido no avanza y cómo destrabarlo.
 class _AvisoPickingParcial extends StatelessWidget {
-  const _AvisoPickingParcial({required this.item, required this.unidad, required this.onEntregar});
+  const _AvisoPickingParcial({
+    required this.item,
+    required this.unidad,
+    required this.onEntregar,
+  });
 
   final SubpedidoItemResumen item;
   final String unidad;
@@ -1297,12 +1648,20 @@ class _AvisoPickingParcial extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: AppColors.alertTx, size: 22),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.alertTx,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   parcial ? 'Picking parcial' : 'Se pickeó menos de lo pedido',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.alertTx),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.alertTx,
+                  ),
                 ),
               ),
             ],
@@ -1310,7 +1669,11 @@ class _AvisoPickingParcial extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Se pickearon $pickeado de ${_fmtCantidad(item.cantidad)} $unidad · faltan $falta.',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
           ),
           if (parcial) ...[
             const SizedBox(height: 4),
@@ -1339,7 +1702,13 @@ class _AvisoPickingParcial extends StatelessWidget {
 }
 
 class _Fila {
-  const _Fila(this.etiqueta, this.valor, {this.destacado = false, this.resaltado = false, this.detalle});
+  const _Fila(
+    this.etiqueta,
+    this.valor, {
+    this.destacado = false,
+    this.resaltado = false,
+    this.detalle,
+  });
 
   final String etiqueta;
   final String valor;
@@ -1351,7 +1720,12 @@ class _Fila {
 }
 
 class _Seccion extends StatelessWidget {
-  const _Seccion({required this.icono, required this.titulo, required this.color, required this.filas});
+  const _Seccion({
+    required this.icono,
+    required this.titulo,
+    required this.color,
+    required this.filas,
+  });
 
   final IconData icono;
   final String titulo;
@@ -1366,7 +1740,11 @@ class _Seccion extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -1376,45 +1754,78 @@ class _Seccion extends StatelessWidget {
             children: [
               Icon(icono, size: 16, color: color),
               const SizedBox(width: 6),
-              Text(titulo, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: color)),
+              Text(
+                titulo,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: color,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ...filas.map((f) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 96,
-                      child: Text(f.etiqueta, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          ...filas.map(
+            (f) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    child: Text(
+                      f.etiqueta,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                      ),
                     ),
-                    Expanded(
-                      child: f.resaltado
-                          ? Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(color: AppColors.waBg, borderRadius: BorderRadius.circular(8)),
-                              child: Text(f.valor, style: const TextStyle(fontSize: 14, color: AppColors.waTx)),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                  ),
+                  Expanded(
+                    child: f.resaltado
+                        ? Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.waBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              f.valor,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.waTx,
+                              ),
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                f.valor,
+                                style: TextStyle(
+                                  fontSize: f.destacado ? 15 : 14,
+                                  fontWeight: f.destacado
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              if (f.detalle != null)
                                 Text(
-                                  f.valor,
-                                  style: TextStyle(
-                                    fontSize: f.destacado ? 15 : 14,
-                                    fontWeight: f.destacado ? FontWeight.w700 : FontWeight.w500,
-                                    color: AppColors.text,
+                                  f.detalle!,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.muted,
                                   ),
                                 ),
-                                if (f.detalle != null)
-                                  Text(f.detalle!, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                              ],
-                            ),
-                    ),
-                  ],
-                ),
-              )),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1466,7 +1877,10 @@ class _CantidadDialogState extends State<_CantidadDialog> {
       return;
     }
     if (widget.maximo != null && v > widget.maximo! + 0.0005) {
-      setState(() => _error = 'No puede superar ${_fmtCantidad(widget.maximo!)} ${widget.unidad}');
+      setState(
+        () => _error =
+            'No puede superar ${_fmtCantidad(widget.maximo!)} ${widget.unidad}',
+      );
       return;
     }
     if (!widget.permiteDecimales && v != v.truncateToDouble()) {
@@ -1483,20 +1897,29 @@ class _CantidadDialogState extends State<_CantidadDialog> {
       content: TextField(
         controller: _ctrl,
         autofocus: true,
-        keyboardType: TextInputType.numberWithOptions(decimal: widget.permiteDecimales),
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: widget.permiteDecimales,
+        ),
         inputFormatters: [
-          FilteringTextInputFormatter.allow(widget.permiteDecimales ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]')),
+          FilteringTextInputFormatter.allow(
+            widget.permiteDecimales ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
+          ),
         ],
         decoration: InputDecoration(
           suffixText: widget.unidad,
-          helperText: (widget.ayuda ?? 'Actual: ${_fmtCantidad(widget.actual)} ${widget.unidad}') +
+          helperText:
+              (widget.ayuda ??
+                  'Actual: ${_fmtCantidad(widget.actual)} ${widget.unidad}') +
               (widget.permiteDecimales ? '' : ' · solo enteros'),
           errorText: _error,
         ),
         onSubmitted: (_) => _continuar(),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
         TextButton(onPressed: _continuar, child: const Text('Continuar')),
       ],
     );
@@ -1524,7 +1947,8 @@ class _ConfirmacionFuerteDialog extends StatefulWidget {
   final String? palabraClave;
 
   @override
-  State<_ConfirmacionFuerteDialog> createState() => _ConfirmacionFuerteDialogState();
+  State<_ConfirmacionFuerteDialog> createState() =>
+      _ConfirmacionFuerteDialogState();
 }
 
 class _ConfirmacionFuerteDialogState extends State<_ConfirmacionFuerteDialog> {
@@ -1532,7 +1956,9 @@ class _ConfirmacionFuerteDialogState extends State<_ConfirmacionFuerteDialog> {
   String _texto = '';
 
   bool get _listo =>
-      _entiendo && (widget.palabraClave == null || _texto.trim().toUpperCase() == widget.palabraClave);
+      _entiendo &&
+      (widget.palabraClave == null ||
+          _texto.trim().toUpperCase() == widget.palabraClave);
 
   @override
   Widget build(BuildContext context) {
@@ -1544,12 +1970,24 @@ class _ConfirmacionFuerteDialogState extends State<_ConfirmacionFuerteDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.resumen, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.text)),
+            Text(
+              widget.resumen,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: AppColors.waBg, borderRadius: BorderRadius.circular(10)),
-              child: Text(widget.impacto, style: const TextStyle(fontSize: 13, color: AppColors.waTx)),
+              decoration: BoxDecoration(
+                color: AppColors.waBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                widget.impacto,
+                style: const TextStyle(fontSize: 13, color: AppColors.waTx),
+              ),
             ),
             const SizedBox(height: 8),
             CheckboxListTile(
@@ -1557,11 +1995,16 @@ class _ConfirmacionFuerteDialogState extends State<_ConfirmacionFuerteDialog> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _entiendo,
               onChanged: (v) => setState(() => _entiendo = v ?? false),
-              title: const Text('Entiendo lo que va a pasar', style: TextStyle(fontSize: 14)),
+              title: const Text(
+                'Entiendo lo que va a pasar',
+                style: TextStyle(fontSize: 14),
+              ),
             ),
             if (widget.palabraClave != null)
               TextField(
-                decoration: InputDecoration(hintText: 'Escribí ${widget.palabraClave} para confirmar'),
+                decoration: InputDecoration(
+                  hintText: 'Escribí ${widget.palabraClave} para confirmar',
+                ),
                 textCapitalization: TextCapitalization.characters,
                 onChanged: (v) => setState(() => _texto = v),
               ),
@@ -1569,10 +2012,16 @@ class _ConfirmacionFuerteDialogState extends State<_ConfirmacionFuerteDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
         TextButton(
           onPressed: _listo ? () => Navigator.of(context).pop(true) : null,
-          child: Text(widget.botonConfirmar, style: TextStyle(color: _listo ? color : AppColors.faint)),
+          child: Text(
+            widget.botonConfirmar,
+            style: TextStyle(color: _listo ? color : AppColors.faint),
+          ),
         ),
       ],
     );

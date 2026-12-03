@@ -129,7 +129,11 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
       final sucursalVisible =
           config.sucursalHabilitada &&
           (cliente == null || sucursales.isNotEmpty);
-      final origenesElegibles = _origenesVisibles(config, estandares);
+      // Del cliente + los de la sucursal elegida (no los de otras).
+      final estandaresVisibles = estandares
+          .where((e) => e.visibleParaSucursal(sucursal?.idSucursal))
+          .toList();
+      final origenesElegibles = _origenesVisibles(config, estandaresVisibles);
 
       return [
         PickerField(
@@ -164,7 +168,11 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
             setStateSheet(() {
               sucursales = resultados[0] as List<SucursalSimple>;
               estandares = resultados[1] as List<PedidoEstandarResumen>;
-              final visibles = _origenesVisibles(config, estandares);
+              // Recién elegido el cliente no hay sucursal: solo los del cliente.
+              final visibles = _origenesVisibles(
+                config,
+                estandares.where((e) => e.visibleParaSucursal(null)).toList(),
+              );
               if (visibles.isNotEmpty && !visibles.contains(origen)) {
                 origen = visibles.first;
               }
@@ -193,7 +201,25 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                 seleccionado: sucursal,
                 esIgual: (s) => s.idSucursal == sucursal?.idSucursal,
               );
-              if (elegida != null) setStateSheet(() => sucursal = elegida);
+              if (elegida != null) {
+                setStateSheet(() {
+                  sucursal = elegida;
+                  // El estándar elegido era de otra sucursal: se des-elige.
+                  if (estandarSel != null &&
+                      !estandarSel!.visibleParaSucursal(elegida.idSucursal)) {
+                    estandarSel = null;
+                  }
+                  final visibles = _origenesVisibles(
+                    config,
+                    estandares
+                        .where((e) => e.visibleParaSucursal(elegida.idSucursal))
+                        .toList(),
+                  );
+                  if (visibles.isNotEmpty && !visibles.contains(origen)) {
+                    origen = visibles.first;
+                  }
+                });
+              }
             },
           ),
         ],
@@ -282,16 +308,14 @@ Future<PedidoDetalle?> abrirNuevoPedidoSheet(
                 context,
                 titulo: 'Elegir estándar',
                 cargar: (q) async {
-                  if (q.isEmpty) return estandares;
+                  if (q.isEmpty) return estandaresVisibles;
                   final ql = q.toLowerCase();
-                  return estandares
+                  return estandaresVisibles
                       .where((e) => e.nombre.toLowerCase().contains(ql))
                       .toList();
                 },
                 etiqueta: (e) => e.nombre,
-                subtitulo: (e) =>
-                    '${e.cantidadSubpedidos} subpedido${e.cantidadSubpedidos != 1 ? 's' : ''} · '
-                    '${e.cantidadItems} ítem${e.cantidadItems != 1 ? 's' : ''}',
+                subtitulo: (e) => e.subtitulo,
                 seleccionado: estandarSel,
                 esIgual: (e) =>
                     e.idPedidoEstandar == estandarSel?.idPedidoEstandar,

@@ -18,16 +18,22 @@ String _fmt(double v) => formatNumeroPy(v);
 /// una observación opcional, como pasos numerados que se tildan al
 /// completarse. Devuelve `true` (pop) si se agregó.
 class AgregarItemSubpedidoScreen extends ConsumerStatefulWidget {
-  const AgregarItemSubpedidoScreen({super.key, required this.idPedidoSubpedido, this.estadoSubpedido});
+  const AgregarItemSubpedidoScreen({
+    super.key,
+    required this.idPedidoSubpedido,
+    this.estadoSubpedido,
+  });
 
   final int idPedidoSubpedido;
   final String? estadoSubpedido;
 
   @override
-  ConsumerState<AgregarItemSubpedidoScreen> createState() => _AgregarItemSubpedidoScreenState();
+  ConsumerState<AgregarItemSubpedidoScreen> createState() =>
+      _AgregarItemSubpedidoScreenState();
 }
 
-class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedidoScreen> {
+class _AgregarItemSubpedidoScreenState
+    extends ConsumerState<AgregarItemSubpedidoScreen> {
   ProductoSimple? _producto;
   List<UnidadVenta> _unidades = const [];
   UnidadVenta? _unidad;
@@ -43,7 +49,9 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
   String? _error;
 
   /// Con picking ya en marcha, el ítem nuevo entra a picking — se avisa.
-  bool get _conPicking => widget.estadoSubpedido == 'PICKING' || widget.estadoSubpedido == 'EN_CARGA';
+  bool get _conPicking =>
+      widget.estadoSubpedido == 'PICKING' ||
+      widget.estadoSubpedido == 'EN_CARGA';
 
   @override
   void dispose() {
@@ -53,25 +61,34 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
   }
 
   /// "." y "," valen igual como separador decimal.
-  double? get _cantidad => double.tryParse(_cantidadCtrl.text.trim().replaceAll(',', '.'));
+  double? get _cantidad =>
+      double.tryParse(_cantidadCtrl.text.trim().replaceAll(',', '.'));
 
   /// La unidad elegida no se fracciona y la cantidad escrita tiene decimales
   /// (pasa si se escribió con decimales y después se cambió de unidad).
   bool get _decimalNoPermitido {
     final c = _cantidad;
-    return c != null && _unidad != null && !_unidad!.permiteDecimales && c != c.truncateToDouble();
+    return c != null &&
+        _unidad != null &&
+        !_unidad!.permiteDecimales &&
+        c != c.truncateToDouble();
   }
 
   bool get _cantidadOk => (_cantidad ?? 0) > 0 && !_decimalNoPermitido;
-  bool get _listo => _producto != null && _unidad != null && _cantidadOk && !_guardando;
-  String get _unidadCorta => _unidad?.simbolo?.isNotEmpty == true ? _unidad!.simbolo! : (_unidad?.nombre ?? '');
+  bool get _listo =>
+      _producto != null && _unidad != null && _cantidadOk && !_guardando;
+  String get _unidadCorta => _unidad?.simbolo?.isNotEmpty == true
+      ? _unidad!.simbolo!
+      : (_unidad?.nombre ?? '');
 
   Future<void> _elegirProducto() async {
     final p = await showModalBottomSheet<ProductoSimple>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => const BuscarProductoSheet(),
     );
     if (p == null || !mounted) return;
@@ -84,14 +101,21 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
       _error = null;
     });
     try {
-      final unidades = await ref.read(pedidosRepositoryProvider).unidadesVenta(p.idProducto);
+      final unidades = await ref
+          .read(pedidosRepositoryProvider)
+          .unidadesVenta(p.idProducto);
       if (!mounted) return;
       setState(() {
         // La base primero (es la principal), después las demás aptas para venta.
-        _unidades = [...unidades.where((u) => u.esBase), ...unidades.where((u) => !u.esBase)];
+        _unidades = [
+          ...unidades.where((u) => u.esBase),
+          ...unidades.where((u) => !u.esBase),
+        ];
         // Preselección: la base; si el producto no tiene base vendible, la primera.
         _unidad = _unidades.isNotEmpty ? _unidades.first : null;
-        if (unidades.isEmpty) _error = 'Ese producto no tiene ninguna unidad habilitada para la venta.';
+        if (unidades.isEmpty)
+          _error =
+              'Ese producto no tiene ninguna unidad habilitada para la venta.';
       });
     } catch (e) {
       if (mounted) setState(() => _error = describeError(e));
@@ -107,7 +131,9 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
       _error = null;
     });
     try {
-      await ref.read(pedidosRepositoryProvider).agregarItem(
+      await ref
+          .read(pedidosRepositoryProvider)
+          .agregarItem(
             idPedidoSubpedido: widget.idPedidoSubpedido,
             idProducto: _producto!.idProducto,
             idUnidad: _unidad!.idUnidad,
@@ -117,7 +143,11 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
       ref.invalidate(subpedidoItemsProvider(widget.idPedidoSubpedido));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${_producto!.nombre} agregado al subpedido.${_conPicking ? ' Entra a picking.' : ''}')),
+        SnackBar(
+          content: Text(
+            '${_producto!.nombre} agregado al subpedido.${_conPicking ? ' Entra a picking.' : ''}',
+          ),
+        ),
       );
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -140,7 +170,8 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
             if (_conPicking) ...[
               const _Aviso(
                 icono: Icons.bolt_outlined,
-                texto: 'Este subpedido ya está en picking: el ítem nuevo se manda a pickear apenas lo agregues.',
+                texto:
+                    'Este subpedido ya está en picking: el ítem nuevo se manda a pickear apenas lo agregues.',
               ),
               const SizedBox(height: 12),
             ],
@@ -150,7 +181,9 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
               numero: 1,
               titulo: 'Producto',
               completo: _producto != null,
-              child: _producto == null ? _BotonBuscar(onTap: _guardando ? null : _elegirProducto) : _productoElegido(),
+              child: _producto == null
+                  ? _BotonBuscar(onTap: _guardando ? null : _elegirProducto)
+                  : _productoElegido(),
             ),
             const SizedBox(height: 12),
 
@@ -163,11 +196,11 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
               child: _producto == null
                   ? const _Pista('Elegí primero el producto')
                   : _cargandoUnidades
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 10),
-                          child: LinearProgressIndicator(minHeight: 3),
-                        )
-                      : _unidadesSeccion(),
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: LinearProgressIndicator(minHeight: 3),
+                    )
+                  : _unidadesSeccion(),
             ),
             const SizedBox(height: 12),
 
@@ -202,13 +235,17 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
                       maxLines: 4,
                       maxLength: 1000,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(hintText: 'Ej: que sea mitad maduro'),
+                      decoration: const InputDecoration(
+                        hintText: 'Ej: que sea mitad maduro',
+                      ),
                       onChanged: (_) => setState(() {}),
                     )
                   : Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: _guardando ? null : () => setState(() => _conObservacion = true),
+                        onPressed: _guardando
+                            ? null
+                            : () => setState(() => _conObservacion = true),
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Agregar una observación'),
                       ),
@@ -219,13 +256,28 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppColors.erBg, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: AppColors.erBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.error_outline, size: 18, color: AppColors.erTx),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: AppColors.erTx,
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(_error!, style: const TextStyle(color: AppColors.erTx, fontSize: 13))),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: AppColors.erTx,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -236,7 +288,9 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
       bottomNavigationBar: _BarraAgregar(
         listo: _listo,
         guardando: _guardando,
-        resumen: _listo ? '${_fmt(_cantidad!)} $_unidadCorta · ${_producto!.nombre}' : null,
+        resumen: _listo
+            ? '${_fmt(_cantidad!)} $_unidadCorta · ${_producto!.nombre}'
+            : null,
         onTap: _guardar,
       ),
     );
@@ -245,7 +299,8 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
   /// Unidad base grande como principal; debajo, "Usar otra unidad" despliega
   /// las otras aptas para la venta. Si se eligió otra, se puede volver a la base.
   Widget _unidadesSeccion() {
-    if (_unidades.isEmpty) return const _Pista('Sin unidades habilitadas para la venta');
+    if (_unidades.isEmpty)
+      return const _Pista('Sin unidades habilitadas para la venta');
     final base = _unidades.first;
     final otras = _unidades.skip(1).toList();
     final usandoBase = _unidad?.idUnidad == base.idUnidad;
@@ -265,14 +320,22 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: _guardando ? null : () => setState(() => _verOtrasUnidades = true),
+                onPressed: _guardando
+                    ? null
+                    : () => setState(() => _verOtrasUnidades = true),
                 icon: const Icon(Icons.swap_horiz, size: 18),
                 label: Text('Usar otra unidad (${otras.length})'),
               ),
             )
           else ...[
-            const Text('Otras unidades aptas para la venta',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted)),
+            const Text(
+              'Otras unidades aptas para la venta',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -282,7 +345,9 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
                   _Pildora(
                     texto: u.etiqueta,
                     seleccionada: _unidad?.idUnidad == u.idUnidad,
-                    onTap: _guardando ? null : () => setState(() => _unidad = u),
+                    onTap: _guardando
+                        ? null
+                        : () => setState(() => _unidad = u),
                   ),
               ],
             ),
@@ -299,27 +364,55 @@ class _AgregarItemSubpedidoScreenState extends ConsumerState<AgregarItemSubpedid
         Container(
           width: 46,
           height: 46,
-          decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.inventory_2_outlined, color: AppColors.accentDark),
+          decoration: BoxDecoration(
+            color: AppColors.accentSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.inventory_2_outlined,
+            color: AppColors.accentDark,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(p.nombre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
+              Text(
+                p.nombre,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
+              ),
               if (p.codigoInterno.isNotEmpty) ...[
                 const SizedBox(height: 3),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                  decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(6)),
-                  child: Text(p.codigoInterno, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.soft,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    p.codigoInterno,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
               ],
             ],
           ),
         ),
-        TextButton(onPressed: _guardando ? null : _elegirProducto, child: const Text('Cambiar')),
+        TextButton(
+          onPressed: _guardando ? null : _elegirProducto,
+          child: const Text('Cambiar'),
+        ),
       ],
     );
   }
@@ -356,9 +449,15 @@ class _Paso extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: completo ? _verde.withValues(alpha: 0.35) : AppColors.border),
+          border: Border.all(
+            color: completo ? _verde.withValues(alpha: 0.35) : AppColors.border,
+          ),
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
         child: Column(
@@ -377,22 +476,42 @@ class _Paso extends StatelessWidget {
                   child: Center(
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
-                      transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                      transitionBuilder: (c, a) =>
+                          ScaleTransition(scale: a, child: c),
                       child: completo
-                          ? const Icon(Icons.check, key: ValueKey('ok'), size: 16, color: Colors.white)
+                          ? const Icon(
+                              Icons.check,
+                              key: ValueKey('ok'),
+                              size: 16,
+                              color: Colors.white,
+                            )
                           : Text(
                               '$numero',
                               key: const ValueKey('n'),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.accentDark,
+                              ),
                             ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(titulo, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.text)),
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
                 if (opcional) ...[
                   const SizedBox(width: 6),
-                  const Text('(opcional)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  const Text(
+                    '(opcional)',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
                 ],
               ],
             ),
@@ -424,7 +543,12 @@ class _BotonBuscar extends StatelessWidget {
             children: [
               Icon(Icons.search, color: AppColors.muted),
               SizedBox(width: 10),
-              Expanded(child: Text('Buscar por nombre o código…', style: TextStyle(fontSize: 15, color: AppColors.muted))),
+              Expanded(
+                child: Text(
+                  'Buscar por nombre o código…',
+                  style: TextStyle(fontSize: 15, color: AppColors.muted),
+                ),
+              ),
               Icon(Icons.chevron_right, color: AppColors.faint),
             ],
           ),
@@ -436,7 +560,12 @@ class _BotonBuscar extends StatelessWidget {
 
 /// Unidad principal (la base del producto), grande.
 class _UnidadPrincipal extends StatelessWidget {
-  const _UnidadPrincipal({required this.unidad, required this.esBase, required this.seleccionada, required this.onTap});
+  const _UnidadPrincipal({
+    required this.unidad,
+    required this.esBase,
+    required this.seleccionada,
+    required this.onTap,
+  });
 
   final UnidadVenta unidad;
   final bool esBase;
@@ -456,27 +585,48 @@ class _UnidadPrincipal extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: seleccionada ? AppColors.accent : AppColors.borderStrong, width: seleccionada ? 1.5 : 1),
+            border: Border.all(
+              color: seleccionada ? AppColors.accent : AppColors.borderStrong,
+              width: seleccionada ? 1.5 : 1,
+            ),
           ),
           child: Row(
             children: [
               Icon(
-                seleccionada ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                seleccionada
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
                 color: seleccionada ? AppColors.accent : AppColors.faint,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   unidad.etiqueta,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
                 ),
               ),
               if (esBase)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
-                  child: const Text('Unidad base',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.soft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Unidad base',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -487,7 +637,11 @@ class _UnidadPrincipal extends StatelessWidget {
 }
 
 class _Pildora extends StatelessWidget {
-  const _Pildora({required this.texto, required this.seleccionada, required this.onTap});
+  const _Pildora({
+    required this.texto,
+    required this.seleccionada,
+    required this.onTap,
+  });
 
   final String texto;
   final bool seleccionada;
@@ -503,7 +657,9 @@ class _Pildora extends StatelessWidget {
         decoration: BoxDecoration(
           color: seleccionada ? AppColors.accent : Colors.white,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: seleccionada ? AppColors.accent : AppColors.borderStrong),
+          border: Border.all(
+            color: seleccionada ? AppColors.accent : AppColors.borderStrong,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -560,11 +716,17 @@ class _Cantidad extends StatelessWidget {
         if (errorDecimal)
           Text(
             'La unidad $unidad no acepta decimales: escribí un número entero.',
-            style: const TextStyle(fontSize: 12, color: AppColors.erTx, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.erTx,
+              fontWeight: FontWeight.w600,
+            ),
           )
         else
           Text(
-            permiteDecimales ? 'Podés usar decimales con "." o ","' : 'Solo números enteros',
+            permiteDecimales
+                ? 'Podés usar decimales con "." o ","'
+                : 'Solo números enteros',
             style: const TextStyle(fontSize: 12, color: AppColors.muted),
           ),
       ],
@@ -586,9 +748,17 @@ class _Cantidad extends StatelessWidget {
             child: TextField(
               controller: controller,
               enabled: habilitado,
-              keyboardType: TextInputType.numberWithOptions(decimal: permiteDecimales),
-              inputFormatters: [_DecimalFormatter(permiteDecimales: permiteDecimales)],
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppColors.text),
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: permiteDecimales,
+              ),
+              inputFormatters: [
+                _DecimalFormatter(permiteDecimales: permiteDecimales),
+              ],
+              style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+              ),
               decoration: const InputDecoration(
                 hintText: '0',
                 border: InputBorder.none,
@@ -604,7 +774,11 @@ class _Cantidad extends StatelessWidget {
           ),
           Text(
             unidad.isEmpty ? '' : unidad,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.muted),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
           ),
         ],
       ),
@@ -624,8 +798,13 @@ class _DecimalFormatter extends TextInputFormatter {
   static final _entero = RegExp(r'^\d*$');
 
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final valido = (permiteDecimales ? _conDecimales : _entero).hasMatch(newValue.text);
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final valido = (permiteDecimales ? _conDecimales : _entero).hasMatch(
+      newValue.text,
+    );
     return valido ? newValue : oldValue;
   }
 }
@@ -636,7 +815,8 @@ class _Pista extends StatelessWidget {
   final String texto;
 
   @override
-  Widget build(BuildContext context) => Text(texto, style: const TextStyle(fontSize: 13, color: AppColors.muted));
+  Widget build(BuildContext context) =>
+      Text(texto, style: const TextStyle(fontSize: 13, color: AppColors.muted));
 }
 
 class _Aviso extends StatelessWidget {
@@ -658,7 +838,12 @@ class _Aviso extends StatelessWidget {
         children: [
           Icon(icono, size: 20, color: AppColors.waTx),
           const SizedBox(width: 10),
-          Expanded(child: Text(texto, style: const TextStyle(fontSize: 13, color: AppColors.waTx))),
+          Expanded(
+            child: Text(
+              texto,
+              style: const TextStyle(fontSize: 13, color: AppColors.waTx),
+            ),
+          ),
         ],
       ),
     );
@@ -667,7 +852,12 @@ class _Aviso extends StatelessWidget {
 
 /// Barra inferior: resumen de lo que se va a agregar + botón.
 class _BarraAgregar extends StatelessWidget {
-  const _BarraAgregar({required this.listo, required this.guardando, required this.resumen, required this.onTap});
+  const _BarraAgregar({
+    required this.listo,
+    required this.guardando,
+    required this.resumen,
+    required this.onTap,
+  });
 
   final bool listo;
   final bool guardando;
@@ -679,7 +869,13 @@ class _BarraAgregar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, -4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -699,7 +895,11 @@ class _BarraAgregar extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.sub),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.sub,
+                        ),
                       ),
                     ),
             ),
@@ -708,18 +908,26 @@ class _BarraAgregar extends StatelessWidget {
               child: ElevatedButton.icon(
                 onPressed: listo ? onTap : null,
                 style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 icon: guardando
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Icon(Icons.add_shopping_cart),
                 label: Text(
                   guardando ? 'Agregando…' : 'Agregar al subpedido',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

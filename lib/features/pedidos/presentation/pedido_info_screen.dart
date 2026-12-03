@@ -275,7 +275,12 @@ class _AjustesMenuButton extends ConsumerWidget {
   if (config?.appSubpedidoEstandarHabilitado ?? false) {
     estandar =
         ref
-            .watch(pedidoEstandaresActivosProvider(detalle.idCliente))
+            .watch(
+              pedidoEstandaresActivosProvider((
+                idCliente: detalle.idCliente,
+                idSucursal: detalle.idClienteSucursal,
+              )),
+            )
             .value
             ?.isNotEmpty ??
         false;
@@ -303,6 +308,7 @@ Future<void> _cargarSubpedidoEstandar(
     repositorio,
     idPedido: detalle.idPedido,
     idCliente: detalle.idCliente,
+    idClienteSucursal: detalle.idClienteSucursal,
   );
   if (resultado == null || !context.mounted) return;
   _refrescarTrasCargarSubpedido(ref, detalle);
@@ -343,34 +349,7 @@ Future<void> _nuevoSubpedido(
   ({bool blanco, bool estandar}) opciones,
 ) async {
   if (opciones.blanco && opciones.estandar) {
-    final elegido = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.add_box_outlined),
-              title: const Text('Subpedido en blanco'),
-              subtitle: const Text(
-                'Solo el tipo; los ítems se cargan desde la web',
-              ),
-              onTap: () => Navigator.of(context).pop('blanco'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.star_outline),
-              title: const Text('Cargar estándar'),
-              subtitle: const Text(
-                'Subpedidos e ítems de un estándar del cliente',
-              ),
-              onTap: () => Navigator.of(context).pop('estandar'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
+    final elegido = await abrirElegirFormaSubpedidoDialog(context);
     if (!context.mounted || elegido == null) return;
     if (elegido == 'blanco') {
       return _cargarSubpedidoBlanco(context, ref, detalle);
@@ -537,20 +516,20 @@ class _Contenido extends ConsumerWidget {
                 ? todos
                 : todos.where((s) => s.estado != 'ANULADO').toList();
             return subpedidos.isEmpty
-              ? _SinSubpedidosCard(detalle: detalle)
-              : Column(
-                  children: [
-                    for (final sp in subpedidos)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _SubpedidoRow(
-                          subpedido: sp,
-                          codigoPedido: detalle.codigoPedido,
+                ? _SinSubpedidosCard(detalle: detalle)
+                : Column(
+                    children: [
+                      for (final sp in subpedidos)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _SubpedidoRow(
+                            subpedido: sp,
+                            codigoPedido: detalle.codigoPedido,
+                          ),
                         ),
-                      ),
-                    _NuevoSubpedidoBoton(detalle: detalle),
-                  ],
-                );
+                      _NuevoSubpedidoBoton(detalle: detalle),
+                    ],
+                  );
           },
         ),
       ],

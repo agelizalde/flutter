@@ -9,7 +9,8 @@ import '../../../core/widgets/walkthrough_modulo.dart';
 /// abre desde ⋮ → Ayuda de `SubpedidoItemsScreen`. El contenedor y las
 /// pantallas son comunes (`walkthrough_modulo.dart`); acá solo vive el
 /// contenido y la demo. Mismo azul que la ayuda de Pedidos.
-Future<void> abrirAyudaItemsSubpedido(BuildContext context) => abrirWalkthrough(context, _modulo);
+Future<void> abrirAyudaItemsSubpedido(BuildContext context) =>
+    abrirWalkthrough(context, _modulo);
 
 const _pastel = Color(0xFFDBEAFE);
 const _fuerte = AppColors.accent;
@@ -40,7 +41,11 @@ typedef _Item = ({String nuestro, String cliente, String cantidad});
 
 const _ejemplos = <List<_Item>>[
   [
-    (nuestro: 'Costilla ancha x/kg', cliente: 'Costilla de vaca', cantidad: '5'),
+    (
+      nuestro: 'Costilla ancha x/kg',
+      cliente: 'Costilla de vaca',
+      cantidad: '5',
+    ),
     (nuestro: 'Tomate perita x/kg', cliente: 'Tomate', cantidad: '8'),
     (nuestro: 'Cebolla blanca x/kg', cliente: 'Cebolla', cantidad: '3'),
   ],
@@ -80,9 +85,13 @@ class _DemoItems extends StatelessWidget {
       duracion: const Duration(milliseconds: 5000),
       builder: (context, t, vuelta) {
         final items = _ejemplos[vuelta % _ejemplos.length];
-        final entrada = Curves.easeOutCubic.transform(walkthroughTramo(t, 0, 0.10));
+        final entrada = Curves.easeOutCubic.transform(
+          walkthroughTramo(t, 0, 0.10),
+        );
         final paso = _cambios.where((k) => t >= k).length;
-        final salto = paso > 0 ? walkthroughTramo(t, _cambios[paso - 1], _cambios[paso - 1] + 0.1) : 1.0;
+        final salto = paso > 0
+            ? walkthroughTramo(t, _cambios[paso - 1], _cambios[paso - 1] + 0.1)
+            : 1.0;
         final menu = walkthroughTramo(t, 0.56, 0.64);
         final tocaMenu = t >= 0.52 && t < 0.56;
         final tocaObs = t >= 0.76 && t < 0.80;
@@ -91,11 +100,23 @@ class _DemoItems extends StatelessWidget {
         const fuera = Offset(250, WalkthroughDemo.alto + 30);
         final Offset dedo;
         if (t < 0.56) {
-          dedo = Offset.lerp(fuera, _pMenu, Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.40, 0.52)))!;
+          dedo = Offset.lerp(
+            fuera,
+            _pMenu,
+            Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.40, 0.52)),
+          )!;
         } else if (t < 0.80) {
-          dedo = Offset.lerp(_pMenu, _pObs, Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.66, 0.76)))!;
+          dedo = Offset.lerp(
+            _pMenu,
+            _pObs,
+            Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.66, 0.76)),
+          )!;
         } else {
-          dedo = Offset.lerp(_pObs, fuera, Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.82, 0.92)))!;
+          dedo = Offset.lerp(
+            _pObs,
+            fuera,
+            Curves.easeInOutCubic.transform(walkthroughTramo(t, 0.82, 0.92)),
+          )!;
         }
 
         return Stack(
@@ -111,13 +132,23 @@ class _DemoItems extends StatelessWidget {
                   const Expanded(
                     child: Text(
                       'Ítems del subpedido',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.ink),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
                   AnimatedScale(
                     duration: const Duration(milliseconds: 90),
                     scale: tocaMenu ? 0.8 : 1,
-                    child: const _ConPunto(child: Icon(Icons.more_vert, size: 18, color: AppColors.text)),
+                    child: const _ConPunto(
+                      child: Icon(
+                        Icons.more_vert,
+                        size: 18,
+                        color: AppColors.text,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -153,7 +184,10 @@ class _DemoItems extends StatelessWidget {
             Positioned(
               left: dedo.dx - WalkthroughDedo.radio,
               top: dedo.dy - WalkthroughDedo.radio,
-              child: WalkthroughDedo(color: _fuerte, tocando: tocaMenu || tocaObs),
+              child: WalkthroughDedo(
+                color: _fuerte,
+                tocando: tocaMenu || tocaObs,
+              ),
             ),
           ],
         );
@@ -180,7 +214,10 @@ class _ConPunto extends StatelessWidget {
           child: Container(
             width: 7,
             height: 7,
-            decoration: const BoxDecoration(color: Color(0xFFDC2626), shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+              color: Color(0xFFDC2626),
+              shape: BoxShape.circle,
+            ),
           ),
         ),
       ],
@@ -189,7 +226,11 @@ class _ConPunto extends StatelessWidget {
 }
 
 class _Tarjeta extends StatelessWidget {
-  const _Tarjeta({required this.item, required this.estado, required this.salto});
+  const _Tarjeta({
+    required this.item,
+    required this.estado,
+    required this.salto,
+  });
 
   final _Item item;
   final _Estado estado;
@@ -214,17 +255,41 @@ class _Tarjeta extends StatelessWidget {
                   item.nuestro,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.ink),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
-              Text(item.cantidad, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              Text(
+                item.cantidad,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
               const SizedBox(width: 6),
               Transform.scale(
                 scale: 1 + 0.25 * math.sin(math.pi * salto),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: estado.bg, borderRadius: BorderRadius.circular(999)),
-                  child: Text(estado.etiqueta, style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: estado.fg)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: estado.bg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    estado.etiqueta,
+                    style: TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w800,
+                      color: estado.fg,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -237,10 +302,21 @@ class _Tarjeta extends StatelessWidget {
                   item.cliente,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.sub),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.sub,
+                  ),
                 ),
               ),
-              Text(item.cantidad, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.sub)),
+              Text(
+                item.cantidad,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.sub,
+                ),
+              ),
               const SizedBox(width: 52),
             ],
           ),
@@ -257,7 +333,12 @@ class _Menu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget fila(IconData icono, String texto, {bool punto = false, bool resaltada = false}) {
+    Widget fila(
+      IconData icono,
+      String texto, {
+      bool punto = false,
+      bool resaltada = false,
+    }) {
       return Container(
         width: 128,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -267,7 +348,12 @@ class _Menu extends StatelessWidget {
             Icon(icono, size: 13, color: AppColors.sub),
             const SizedBox(width: 7),
             punto
-                ? _ConPunto(child: Padding(padding: const EdgeInsets.only(right: 6), child: Text(texto, style: _estilo)))
+                ? _ConPunto(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(texto, style: _estilo),
+                    ),
+                  )
                 : Text(texto, style: _estilo),
           ],
         ),
@@ -278,19 +364,34 @@ class _Menu extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: AppColors.ink.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           fila(Icons.info_outline, 'Información'),
-          fila(Icons.chat_bubble_outline, 'Observaciones', punto: true, resaltada: obsResaltada),
+          fila(
+            Icons.chat_bubble_outline,
+            'Observaciones',
+            punto: true,
+            resaltada: obsResaltada,
+          ),
           fila(Icons.help_outline, 'Ayuda'),
         ],
       ),
     );
   }
 
-  static const _estilo = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.text);
+  static const _estilo = TextStyle(
+    fontSize: 10.5,
+    fontWeight: FontWeight.w600,
+    color: AppColors.text,
+  );
 }

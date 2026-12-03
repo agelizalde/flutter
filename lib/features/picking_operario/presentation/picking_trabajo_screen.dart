@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import '../application/picking_providers.dart';
 import '../domain/picking_models.dart';
 import 'cajon_items_screen.dart';
 import 'cajon_selector_screen.dart';
+import 'picking_trabajo_ayuda.dart';
+import 'widgets/picking_colores.dart';
 import 'widgets/tarea_picking_tile.dart';
 
 String _fmtDuracion(Duration d) {
@@ -364,97 +367,52 @@ class _PickingTrabajoScreenState extends ConsumerState<PickingTrabajoScreen> {
       }
     }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Picking')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, zonaCompleta ? 96 : 20),
-        children: [
-          // ===== a) Header: Cliente - Sucursal + tiempo, zona abajo =====
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        subpedido.clienteSucursalDisplay,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.text),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Row(
-                      children: [
-                        const Icon(Icons.timer_outlined, size: 16, color: AppColors.sub),
-                        const SizedBox(width: 4),
-                        Text(
-                          _fmtDuracion(elapsed),
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.sub),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(Icons.pin_drop_outlined, size: 14, color: AppColors.muted),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        tareasZona.isNotEmpty ? tareasZona.first.zonaNombre : '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-                if (ubicacionActual != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined, size: 14, color: AppColors.accent),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          'Ubicación: $ubicacionActual',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, color: AppColors.accent, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: tareasZona.isEmpty ? 0 : completadas.length / tareasZona.length,
-                    minHeight: 6,
-                    backgroundColor: AppColors.soft,
-                    color: zonaCompleta ? const Color(0xFF22C55E) : AppColors.accent,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final escaneoUbicacionObligatorio = config?.escaneoUbicacionObligatorio ?? false;
 
-          // ===== b) Sección simple del cajón — solo con sesión viva =====
-          if (usaContenedor && sesionActiva) ...[
-            const SizedBox(height: 14),
-            Material(
-              color: sesion.idContenedorActivo != null ? AppColors.okBg : AppColors.soft,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: sesion.idContenedorActivo == null
+    return Scaffold(
+      backgroundColor: AppColors.pageBg,
+      appBar: AppBar(
+        title: const Text('Picking'),
+        backgroundColor: PickingColores.pastel,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: '¿Cómo funciona?',
+            onPressed: () => abrirAyudaPickingTrabajo(context),
+          ),
+        ],
+      ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [PickingColores.pastel, AppColors.pageBg],
+            stops: [0, 0.45],
+          ),
+        ),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, zonaCompleta ? 104 : 24),
+          children: [
+            // ===== a) Encabezado: pedido, zona, cronómetro y avance =====
+            _EncabezadoTrabajo(
+              titulo: subpedido.clienteSucursalDisplay,
+              zona: tareasZona.isNotEmpty ? tareasZona.first.zonaNombre : '',
+              ubicacionActual: ubicacionActual,
+              tiempo: _fmtDuracion(elapsed),
+              listos: completadas.length,
+              total: tareasZona.length,
+            ),
+
+            // ===== b) Cajón activo — solo con sesión viva =====
+            if (usaContenedor && sesionActiva) ...[
+              const SizedBox(height: 12),
+              _CajonActivo(
+                identificador: sesion.idContenedorActivo != null
+                    ? (sesion.contenedorIdentificador ?? '#${sesion.idContenedorActivo}')
+                    : null,
+                ocupado: _cambiandoCajon,
+                onVer: sesion.idContenedorActivo == null
                     ? null
                     : () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
@@ -464,212 +422,524 @@ class _PickingTrabajoScreenState extends ConsumerState<PickingTrabajoScreen> {
                             ),
                           ),
                         ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.inbox_outlined),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          sesion.idContenedorActivo != null
-                              ? 'Cajón activo: ${sesion.contenedorIdentificador ?? sesion.idContenedorActivo}'
-                              : 'Picking sin cajón',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.text),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _cambiandoCajon
-                            ? null
-                            : () => _cambiarCajon(
-                                  sesion.idSesion,
-                                  sesion.idPedidoSubpedido,
-                                  config?.cajonObligatorio ?? false,
-                                ),
-                        child: Text(sesion.idContenedorActivo != null ? 'Cambiar' : 'Seleccionar'),
-                      ),
-                    ],
+                onCambiar: () => _cambiarCajon(
+                  sesion.idSesion,
+                  sesion.idPedidoSubpedido,
+                  config?.cajonObligatorio ?? false,
+                ),
+              ),
+            ],
+
+            // ===== c) Elegir ubicación (si aplica) o lista de tareas =====
+            const SizedBox(height: 20),
+            if (debeElegirUbicacion) ...[
+              _TituloSeccion(texto: 'ELEGÍ UNA UBICACIÓN', cantidad: ubicacionesPendientes.length),
+              const SizedBox(height: 4),
+              Text(
+                escaneoUbicacionObligatorio
+                    ? 'Escaneá el código de la ubicación en la que vas a pickear.'
+                    : 'Tocá la ubicación en la que vas a pickear.',
+                style: const TextStyle(fontSize: 14, color: AppColors.sub),
+              ),
+              const SizedBox(height: 12),
+              if (_errorUbicacion != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: AppColors.erBg, borderRadius: BorderRadius.circular(12)),
+                  child: Text(_errorUbicacion!, style: const TextStyle(color: AppColors.erTx, fontSize: 14)),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (escaneoUbicacionObligatorio) ...[
+                SizedBox(
+                  height: 56,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: PickingColores.oscuro,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    onPressed: () => _escanearUbicacion(ubicacionesPendientes),
+                    icon: const Icon(Icons.qr_code_scanner, size: 26),
+                    label: const Text('Escanear ubicación', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _codigoUbicacionController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _confirmarCodigoUbicacion(_codigoUbicacionController.text, ubicacionesPendientes),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: Colors.white,
+                    hintText: 'o escribí el código',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.arrow_forward, color: PickingColores.oscuro),
+                      tooltip: 'Buscar',
+                      onPressed: () =>
+                          _confirmarCodigoUbicacion(_codigoUbicacionController.text, ubicacionesPendientes),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              ...ubicacionesPendientes.map(
+                (u) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _UbicacionCard(
+                    codigo: u.codigo,
+                    nombre: u.nombre,
+                    pendientes: u.pendientes,
+                    onTap: escaneoUbicacionObligatorio ? null : () => _elegirUbicacion(u.idUbicacion),
                   ),
                 ),
               ),
-            ),
-          ],
-
-          // ===== c) Elegir ubicación (si aplica) o lista de tareas =====
-          const SizedBox(height: 20),
-          if (debeElegirUbicacion) ...[
-            const Text('ELEGÍ UNA UBICACIÓN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 1)),
-            const SizedBox(height: 8),
-            Text(
-              (config?.escaneoUbicacionObligatorio ?? false)
-                  ? 'Escaneá o buscá el código de la ubicación en la que vas a pickear.'
-                  : 'Elegí la ubicación en la que vas a pickear.',
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
-            const SizedBox(height: 12),
-            if (_errorUbicacion != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppColors.erBg, borderRadius: BorderRadius.circular(12)),
-                child: Text(_errorUbicacion!, style: const TextStyle(color: AppColors.erTx, fontSize: 13)),
-              ),
-              const SizedBox(height: 12),
+            ] else ...[
+              if (pendientesVista.isNotEmpty) ...[
+                _TituloSeccion(texto: 'PENDIENTES', cantidad: pendientesVista.length),
+                const SizedBox(height: 10),
+                for (var i = 0; i < pendientesVista.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TareaPickingTile(
+                      key: ValueKey('t${pendientesVista[i].idStockReservaDetalle}'),
+                      tarea: pendientesVista[i],
+                      idSesion: sesion.idSesion,
+                      idPedidoSubpedido: sesion.idPedidoSubpedido,
+                      destacada: i == 0 && sesionActiva,
+                    ),
+                  ),
+                const SizedBox(height: 14),
+              ],
+              if (completadasVista.isNotEmpty) ...[
+                _TituloSeccion(texto: 'COMPLETADAS', cantidad: completadasVista.length, completo: true),
+                const SizedBox(height: 10),
+                // d) "Devolver" vive en cada tarjeta completada (ver
+                // TareaPickingTile) — no depende del cajón ni de la sesión.
+                ...completadasVista.map((t) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TareaPickingTile(
+                        key: ValueKey('t${t.idStockReservaDetalle}'),
+                        tarea: t,
+                        idSesion: sesion.idSesion,
+                        idPedidoSubpedido: sesion.idPedidoSubpedido,
+                      ),
+                    )),
+                const SizedBox(height: 8),
+              ],
             ],
-            if (config?.escaneoUbicacionObligatorio ?? false) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.accentSoft,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.25)),
+
+            // ===== e) Terminar picking — al pie mientras hay pendientes;
+            // con la zona completa pasa a ser el botón flotante verde.
+            if (!zonaCompleta) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 54,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PickingColores.oscuro,
+                    side: const BorderSide(color: PickingColores.fuerte, width: 1.5),
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _terminando ? null : onTerminarPresionado,
+                  icon: const Icon(Icons.flag_outlined),
+                  label: Text(
+                    _terminando ? 'Terminando…' : 'Terminar picking',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
                 ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      floatingActionButton: zonaCompleta
+          ? SizedBox(
+              height: 60,
+              child: FloatingActionButton.extended(
+                onPressed: _terminando ? null : onTerminarPresionado,
+                backgroundColor: PickingColores.verde,
+                icon: _terminando
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.check_circle_outline, color: Colors.white, size: 26),
+                label: Text(
+                  _terminando ? 'Terminando…' : 'Terminar picking',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17),
+                ),
+              ),
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Piezas visuales (mismo lenguaje que la ayuda "?" y Recepción · Ítems de OC)
+// ---------------------------------------------------------------------------
+
+/// Encabezado: cliente/sucursal, zona, cronómetro y cuántas tareas están
+/// listas (el contador da un saltito cada vez que sube) con barra de avance.
+class _EncabezadoTrabajo extends StatelessWidget {
+  const _EncabezadoTrabajo({
+    required this.titulo,
+    required this.zona,
+    required this.ubicacionActual,
+    required this.tiempo,
+    required this.listos,
+    required this.total,
+  });
+
+  final String titulo;
+  final String zona;
+  final String? ubicacionActual;
+  final String tiempo;
+  final int listos;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final completo = total > 0 && listos == total;
+    final color = completo ? PickingColores.verde : PickingColores.fuerte;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: PickingColores.fuerte.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: const Icon(Icons.shopping_basket_outlined, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Escaneá o buscá el código de ubicación',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text),
+                    Text(
+                      titulo,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.ink, height: 1.2),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 3),
                     Row(
                       children: [
+                        const Icon(Icons.pin_drop_outlined, size: 15, color: AppColors.muted),
+                        const SizedBox(width: 3),
                         Expanded(
-                          child: TextField(
-                            controller: _codigoUbicacionController,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: (_) => _confirmarCodigoUbicacion(_codigoUbicacionController.text, ubicacionesPendientes),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: AppColors.surface,
-                              hintText: 'Código de la ubicación',
-                              suffixIcon: IconButton(
-                                icon: const Icon(Icons.qr_code_scanner, color: AppColors.accent),
-                                tooltip: 'Escanear',
-                                onPressed: () => _escanearUbicacion(ubicacionesPendientes),
-                              ),
-                            ),
+                          child: Text(
+                            zona.isEmpty ? 'Zona' : 'Zona $zona',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.sub),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton(
-                          onPressed: () => _confirmarCodigoUbicacion(_codigoUbicacionController.text, ubicacionesPendientes),
-                          child: const Text('Buscar'),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-            ],
-            ...ubicacionesPendientes.map((u) {
-              final tile = Padding(
-                padding: const EdgeInsets.all(16),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(999)),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(u.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.text)),
-                          if (u.codigo.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(u.codigo, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                          ],
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: AppColors.waBg, borderRadius: BorderRadius.circular(999)),
-                      child: Text(
-                        '${u.pendientes} pendiente${u.pendientes != 1 ? 's' : ''}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.waTx),
+                    const Icon(Icons.timer_outlined, size: 16, color: AppColors.sub),
+                    const SizedBox(width: 4),
+                    Text(
+                      tiempo,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: AppColors.sub,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-              );
-              final escaneoObligatorio = config?.escaneoUbicacionObligatorio ?? false;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  child: escaneoObligatorio
-                      ? tile
-                      : InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _elegirUbicacion(u.idUbicacion),
-                          child: tile,
-                        ),
-                ),
-              );
-            }),
-          ] else ...[
-            if (pendientesVista.isNotEmpty) ...[
-              const Text('PENDIENTES', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 1)),
-              const SizedBox(height: 8),
-              ...pendientesVista.map((t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TareaPickingTile(
-                      tarea: t,
-                      idSesion: sesion.idSesion,
-                      idPedidoSubpedido: sesion.idPedidoSubpedido,
-                    ),
-                  )),
-              const SizedBox(height: 16),
+              ),
             ],
-            if (completadasVista.isNotEmpty) ...[
-              const Text('COMPLETADAS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 1)),
-              const SizedBox(height: 8),
-              // d) "Devolver" vive en cada tile completado (ver
-              // TareaPickingTile) — no depende del cajón ni de la sesión.
-              ...completadasVista.map((t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TareaPickingTile(
-                      tarea: t,
-                      idSesion: sesion.idSesion,
-                      idPedidoSubpedido: sesion.idPedidoSubpedido,
+          ),
+          if (ubicacionActual != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(color: PickingColores.pastel, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  const Icon(Icons.location_on, size: 18, color: PickingColores.oscuro),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Estás en: $ubicacionActual',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: PickingColores.oscuro),
                     ),
-                  )),
-              const SizedBox(height: 8),
-            ],
-          ],
-
-          // ===== e) Terminar picking — al pie de la lista mientras hay
-          // pendientes; una vez completa la zona, el mismo botón pasa a
-          // ser el FloatingActionButton de acá abajo.
-          if (!zonaCompleta) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: _terminando ? null : onTerminarPresionado,
-                child: Text(_terminando ? 'Terminando...' : 'Terminar picking'),
+                  ),
+                ],
               ),
             ),
           ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text(
+                completo ? '¡ZONA COMPLETA!' : 'LISTOS',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: completo ? PickingColores.verde : AppColors.muted,
+                  letterSpacing: 1,
+                ),
+              ),
+              const Spacer(),
+              TweenAnimationBuilder<double>(
+                key: ValueKey(listos),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 420),
+                builder: (context, v, child) => Transform.scale(scale: 1 + 0.25 * math.sin(math.pi * v), child: child),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: completo ? PickingColores.verde : PickingColores.pastel,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$listos/$total',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: completo ? Colors.white : PickingColores.oscuro,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: total > 0 ? listos / total : 0),
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 8,
+                backgroundColor: PickingColores.pastel,
+                color: color,
+              ),
+            ),
+          ),
         ],
       ),
-      floatingActionButton: zonaCompleta
-          ? FloatingActionButton.extended(
-              onPressed: _terminando ? null : onTerminarPresionado,
-              backgroundColor: const Color(0xFF22C55E),
-              icon: _terminando
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.check_circle_outline, color: Colors.white),
-              label: Text(
-                _terminando ? 'Terminando...' : 'Terminar picking',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+/// Cajón activo: identificador grande y botón "Cambiar" bien a mano. Tocar
+/// la tarjeta muestra lo que ya tiene adentro.
+class _CajonActivo extends StatelessWidget {
+  const _CajonActivo({required this.identificador, required this.ocupado, required this.onVer, required this.onCambiar});
+
+  /// `null` = picking sin cajón.
+  final String? identificador;
+  final bool ocupado;
+  final VoidCallback? onVer;
+  final VoidCallback onCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    final conCajon = identificador != null;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onVer,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: conCajon ? AppColors.okBg : AppColors.soft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.inbox_outlined, color: conCajon ? AppColors.okTx : AppColors.muted),
               ),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      conCajon ? 'CAJÓN ACTIVO' : 'SIN CAJÓN',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.muted,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    Text(
+                      conCajon ? identificador! : 'Pickeás directo a armado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: conCajon ? 20 : 14,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                height: 44,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PickingColores.pastel,
+                    foregroundColor: PickingColores.oscuro,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: ocupado ? null : onCambiar,
+                  child: Text(
+                    conCajon ? 'Cambiar' : 'Elegir',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Título de sección con píldora de cantidad.
+class _TituloSeccion extends StatelessWidget {
+  const _TituloSeccion({required this.texto, required this.cantidad, this.completo = false});
+
+  final String texto;
+  final int cantidad;
+  final bool completo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          texto,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.sub, letterSpacing: 1.1),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: completo ? PickingColores.fuerte : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$cantidad',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              color: completo ? Colors.white : PickingColores.oscuro,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ubicación para elegir (cuando el almacén pide elegir ubicación antes de
+/// ver los productos).
+class _UbicacionCard extends StatelessWidget {
+  const _UbicacionCard({required this.codigo, required this.nombre, required this.pendientes, required this.onTap});
+
+  final String codigo;
+  final String nombre;
+  final int pendientes;
+
+  /// `null` = solo por escaneo (no se puede tocar).
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: PickingColores.oscuro, borderRadius: BorderRadius.circular(999)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.location_on, size: 16, color: Colors.white),
+                    const SizedBox(width: 3),
+                    Text(
+                      codigo.isEmpty ? nombre : codigo,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  codigo.isEmpty ? '' : nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.sub),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: PickingColores.pastel, borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  '$pendientes producto${pendientes != 1 ? 's' : ''}',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: PickingColores.oscuro),
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, color: AppColors.faint),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

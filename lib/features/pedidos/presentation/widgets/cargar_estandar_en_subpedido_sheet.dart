@@ -17,6 +17,7 @@ Future<int?> abrirCargarEstandarEnSubpedidoSheet(
   BuildContext context,
   PedidosRepository repositorio, {
   required int idCliente,
+  int? idClienteSucursal,
   required int idPedidoSubpedido,
   String? tipoNombreActual,
 }) async {
@@ -40,11 +41,14 @@ Future<int?> abrirCargarEstandarEnSubpedidoSheet(
           final elegido = await showSelectorSheet<PedidoEstandarResumen>(
             context,
             titulo: 'Elegir estándar',
-            cargar: (q) => repositorio.estandaresDeCliente(idCliente, q: q),
+            cargar: (q) => repositorio.estandaresDeCliente(
+              idCliente,
+              q: q,
+              idClienteSucursal: idClienteSucursal,
+              filtrarSucursal: true,
+            ),
             etiqueta: (e) => e.nombre,
-            subtitulo: (e) =>
-                '${e.cantidadSubpedidos} subpedido${e.cantidadSubpedidos != 1 ? 's' : ''} · '
-                '${e.cantidadItems} ítem${e.cantidadItems != 1 ? 's' : ''}',
+            subtitulo: (e) => e.subtitulo,
             seleccionado: estandar,
             esIgual: (e) => e.idPedidoEstandar == estandar?.idPedidoEstandar,
           );

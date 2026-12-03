@@ -40,10 +40,21 @@ class PickingRepository {
     required int idSesion,
     required double cantidadPickeada,
     String? codigoBarra,
+    String? observacion,
   }) => _api.completarTarea(
     idStockReservaDetalle: idStockReservaDetalle,
-    payload: CompletarTareaIn(idSesion: idSesion, cantidadPickeada: cantidadPickeada, codigoBarra: codigoBarra),
+    payload: CompletarTareaIn(
+      idSesion: idSesion,
+      cantidadPickeada: cantidadPickeada,
+      codigoBarra: codigoBarra,
+      observacion: observacion,
+    ),
   );
+
+  Future<CompletarTareaResultado> reportarProblema({
+    required int idStockReservaDetalle,
+    required ReportarProblemaIn payload,
+  }) => _api.reportarProblema(idStockReservaDetalle: idStockReservaDetalle, payload: payload);
 
   Future<CancelarTareaResultado> cancelarTarea({
     required int idStockReservaDetalle,

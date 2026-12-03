@@ -20,21 +20,31 @@ class PedidosRepository {
   Future<List<PedidoSinSubpedidos>> sinSubpedidos({String? q}) =>
       _pedidosApi.sinSubpedidos(q: q);
 
-  Future<List<UnidadVenta>> unidadesVenta(int idProducto) => _pedidosApi.unidadesVenta(idProducto);
+  Future<List<UnidadVenta>> unidadesVenta(int idProducto) =>
+      _pedidosApi.unidadesVenta(idProducto);
 
   Future<({int? idItemNuevo, int tareas})> cambiarProductoItem({
     required SubpedidoItemResumen item,
     required int idProductoNuevo,
     required int idUnidadNueva,
-  }) => _pedidosApi.cambiarProductoItem(item: item, idProductoNuevo: idProductoNuevo, idUnidadNueva: idUnidadNueva);
+  }) => _pedidosApi.cambiarProductoItem(
+    item: item,
+    idProductoNuevo: idProductoNuevo,
+    idUnidadNueva: idUnidadNueva,
+  );
 
-  Future<int> cambiarCantidadItem({required SubpedidoItemResumen item, required double cantidad}) =>
-      _pedidosApi.cambiarCantidadItem(item: item, cantidad: cantidad);
+  Future<int> cambiarCantidadItem({
+    required SubpedidoItemResumen item,
+    required double cantidad,
+  }) => _pedidosApi.cambiarCantidadItem(item: item, cantidad: cantidad);
 
-  Future<int> eliminarItem(SubpedidoItemResumen item) => _pedidosApi.eliminarItem(item);
+  Future<int> eliminarItem(SubpedidoItemResumen item) =>
+      _pedidosApi.eliminarItem(item);
 
-  Future<FaltanteItem> faltanteItem(int idPedidoSubpedido, int idPedidoSubpedidoItem) =>
-      _pedidosApi.faltanteItem(idPedidoSubpedido, idPedidoSubpedidoItem);
+  Future<FaltanteItem> faltanteItem(
+    int idPedidoSubpedido,
+    int idPedidoSubpedidoItem,
+  ) => _pedidosApi.faltanteItem(idPedidoSubpedido, idPedidoSubpedidoItem);
 
   Future<void> resolverFaltante(
     SubpedidoItemResumen item, {
@@ -42,12 +52,21 @@ class PedidosRepository {
     int? idProducto,
     int? idUnidad,
     double? cantidad,
-  }) => _pedidosApi.resolverFaltante(item, accion: accion, idProducto: idProducto, idUnidad: idUnidad, cantidad: cantidad);
+  }) => _pedidosApi.resolverFaltante(
+    item,
+    accion: accion,
+    idProducto: idProducto,
+    idUnidad: idUnidad,
+    cantidad: cantidad,
+  );
 
-  Future<bool> compraExternaCantidad(SubpedidoItemResumen item, double cantidad) =>
-      _pedidosApi.compraExternaCantidad(item, cantidad);
+  Future<bool> compraExternaCantidad(
+    SubpedidoItemResumen item,
+    double cantidad,
+  ) => _pedidosApi.compraExternaCantidad(item, cantidad);
 
-  Future<bool> entregarSoloPickeado(SubpedidoItemResumen item) => _pedidosApi.entregarSoloPickeado(item);
+  Future<bool> entregarSoloPickeado(SubpedidoItemResumen item) =>
+      _pedidosApi.entregarSoloPickeado(item);
 
   Future<void> agregarItem({
     required int idPedidoSubpedido,
@@ -63,13 +82,17 @@ class PedidosRepository {
     observacion: observacion,
   );
 
-  Future<SubpedidoInfo> subpedidoInfo(int idPedidoSubpedido) => _pedidosApi.subpedidoInfo(idPedidoSubpedido);
+  Future<SubpedidoInfo> subpedidoInfo(int idPedidoSubpedido) =>
+      _pedidosApi.subpedidoInfo(idPedidoSubpedido);
 
-  Future<SubpedidoObservaciones> subpedidoObservaciones(int idPedidoSubpedido) =>
-      _pedidosApi.subpedidoObservaciones(idPedidoSubpedido);
+  Future<SubpedidoObservaciones> subpedidoObservaciones(
+    int idPedidoSubpedido,
+  ) => _pedidosApi.subpedidoObservaciones(idPedidoSubpedido);
 
-  Future<SubpedidoObservaciones> crearObservacionSubpedido(int idPedidoSubpedido, String nota) =>
-      _pedidosApi.crearObservacionSubpedido(idPedidoSubpedido, nota);
+  Future<SubpedidoObservaciones> crearObservacionSubpedido(
+    int idPedidoSubpedido,
+    String nota,
+  ) => _pedidosApi.crearObservacionSubpedido(idPedidoSubpedido, nota);
 
   Future<ObsGlobalesItem> obsGlobalesItem(int idPedidoSubpedidoItem) =>
       _pedidosApi.obsGlobalesItem(idPedidoSubpedidoItem);
@@ -204,7 +227,14 @@ class PedidosRepository {
   Future<List<PedidoEstandarResumen>> estandaresDeCliente(
     int idCliente, {
     String? q,
-  }) => _pedidosApi.estandaresDeCliente(idCliente, q: q);
+    int? idClienteSucursal,
+    bool filtrarSucursal = false,
+  }) => _pedidosApi.estandaresDeCliente(
+    idCliente,
+    q: q,
+    idClienteSucursal: idClienteSucursal,
+    filtrarSucursal: filtrarSucursal,
+  );
 
   Future<EstandarAplicarResultado> aplicarEstandar({
     required int idPedidoEstandar,

@@ -28,6 +28,8 @@ class TareaPicking {
     required this.pickingPorPeso,
     required this.puedeDevolver,
     this.codigosBarra = const [],
+    this.unidadPermiteDecimales = true,
+    this.observacion,
   });
 
   factory TareaPicking.fromJson(Map<String, dynamic> j) => TareaPicking(
@@ -55,6 +57,8 @@ class TareaPicking {
     pickingPorPeso: j['picking_por_peso'] as bool? ?? false,
     puedeDevolver: j['puede_devolver'] as bool? ?? true,
     codigosBarra: (j['codigos_barra'] as List?)?.cast<String>() ?? const [],
+    unidadPermiteDecimales: j['unidad_permite_decimales'] as bool? ?? true,
+    observacion: j['observacion'] as String?,
   );
 
   final int idStockReservaDetalle;
@@ -101,6 +105,14 @@ class TareaPicking {
   /// si el producto no tiene ningún código cargado (no hay nada que
   /// escanear para él, ninguna de las dos reglas de escaneo le aplica).
   final List<String> codigosBarra;
+
+  /// `unidades.permite_decimales` (o pesable, que siempre acepta decimales).
+  /// En `false` (Unidad, Caja…) el sheet de completar solo deja tipear
+  /// enteros; el backend también lo valida en `completar_tarea`.
+  final bool unidadPermiteDecimales;
+
+  /// Observación que dejó el picker al completar (`picking_items.observacion`).
+  final String? observacion;
 
   bool get tieneCodigoBarras => codigosBarra.isNotEmpty;
 
@@ -398,6 +410,7 @@ class CompletarTareaResultado {
     required this.pickeoParcial,
     required this.subpedidoAvanzadoAControl,
     this.ajusteStockDiferencia,
+    this.incidencia,
   });
 
   factory CompletarTareaResultado.fromJson(Map<String, dynamic> j) => CompletarTareaResultado(
@@ -408,6 +421,9 @@ class CompletarTareaResultado {
     pickeoParcial: j['pickeo_parcial'] as bool? ?? false,
     subpedidoAvanzadoAControl: j['subpedido_avanzado_a_control'] as bool? ?? false,
     ajusteStockDiferencia: parseDoubleOrNull(j['ajuste_stock_diferencia']),
+    incidencia: j['incidencia'] is Map<String, dynamic>
+        ? IncidenciaPicking.fromJson(j['incidencia'] as Map<String, dynamic>)
+        : null,
   );
 
   final int idStockReservaDetalle;
@@ -422,6 +438,74 @@ class CompletarTareaResultado {
   /// `picking_operario_service.py::_ajustar_stock_por_diferencia_pesaje`) —
   /// esta es la diferencia que se sumó.
   final double? ajusteStockDiferencia;
+
+  /// Solo si vino de "Reportar problema" (ver [IncidenciaPicking]).
+  final IncidenciaPicking? incidencia;
+}
+
+/// Motivos de "Reportar problema" (`picking_incidencias_service.MOTIVOS`).
+enum MotivoIncidencia {
+  sinStock('SIN_STOCK', 'No había nada', 'La ubicación estaba vacía.'),
+  stockInsuficiente('STOCK_INSUFICIENTE', 'Había menos', 'Había menos de lo que indica el sistema.'),
+  danado('DANADO', 'Dañado / roto', 'Parte o todo está en mal estado.'),
+  vencido('VENCIDO', 'Vencido', 'Parte o todo está vencido.');
+
+  const MotivoIncidencia(this.codigo, this.titulo, this.descripcion);
+
+  final String codigo;
+  final String titulo;
+  final String descripcion;
+}
+
+/// Resultado de `POST /picking-operario/tarea/{id}/reportar-problema`: se
+/// pidió un control de stock de la ubicación (`idSolicitudAjuste`), se buscó
+/// el faltante en otras ubicaciones (`tareasNuevas`, asignadas al mismo
+/// picker) y lo que no apareció queda como faltante del ítem.
+class IncidenciaPicking {
+  IncidenciaPicking({
+    required this.motivo,
+    required this.idSolicitudAjuste,
+    this.ubicacionCodigo,
+    required this.cantidadEncontrada,
+    required this.cantidadReasignada,
+    required this.cantidadFaltante,
+    required this.tareasNuevas,
+  });
+
+  factory IncidenciaPicking.fromJson(Map<String, dynamic> j) => IncidenciaPicking(
+    motivo: j['motivo'] as String? ?? '',
+    idSolicitudAjuste: j['id_solicitud_ajuste'] as int? ?? 0,
+    ubicacionCodigo: j['ubicacion_codigo'] as String?,
+    cantidadEncontrada: parseDouble(j['cantidad_encontrada']),
+    cantidadReasignada: parseDouble(j['cantidad_reasignada']),
+    cantidadFaltante: parseDouble(j['cantidad_faltante']),
+    tareasNuevas: ((j['tareas_nuevas'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(TareaReasignada.fromJson)
+        .toList(),
+  );
+
+  final String motivo;
+  final int idSolicitudAjuste;
+  final String? ubicacionCodigo;
+  final double cantidadEncontrada;
+  final double cantidadReasignada;
+  final double cantidadFaltante;
+  final List<TareaReasignada> tareasNuevas;
+}
+
+class TareaReasignada {
+  TareaReasignada({required this.ubicacionCodigo, this.zonaNombre, required this.cantidad});
+
+  factory TareaReasignada.fromJson(Map<String, dynamic> j) => TareaReasignada(
+    ubicacionCodigo: j['ubicacion_codigo'] as String? ?? '',
+    zonaNombre: j['zona_nombre'] as String?,
+    cantidad: parseDouble(j['cantidad']),
+  );
+
+  final String ubicacionCodigo;
+  final String? zonaNombre;
+  final double cantidad;
 }
 
 /// `POST /picking-operario/zona/sesion/{id}/cajon`.
@@ -556,6 +640,7 @@ class PickingConfig {
     required this.cancelarRequiereSupervisor,
     required this.permiteDevolverItem,
     required this.sesionIdleTimeoutMinutos,
+    this.tieneResponsableIncidencias = false,
   });
 
   factory PickingConfig.fromJson(Map<String, dynamic> j) => PickingConfig(
@@ -575,6 +660,7 @@ class PickingConfig {
     cancelarRequiereSupervisor: j['cancelar_requiere_supervisor'] as bool? ?? true,
     permiteDevolverItem: j['permite_devolver_item'] as bool? ?? true,
     sesionIdleTimeoutMinutos: j['sesion_idle_timeout_minutos'] as int? ?? 10,
+    tieneResponsableIncidencias: j['id_usuario_responsable_incidencias'] != null,
   );
 
   final bool pickingHabilitado;
@@ -602,6 +688,11 @@ class PickingConfig {
   final bool cancelarRequiereSupervisor;
   final bool permiteDevolverItem;
   final int sesionIdleTimeoutMinutos;
+
+  /// Hay un responsable de incidencias configurado para el almacén (Ajustes
+  /// -> Operaciones -> Picking). Sin él el backend rechaza "Reportar
+  /// problema", así que la app lo muestra deshabilitado con el motivo.
+  final bool tieneResponsableIncidencias;
 }
 
 /// `POST /picking-operario/tarea/{id}/cancelar`.

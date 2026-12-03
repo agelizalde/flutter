@@ -10,7 +10,8 @@ import '../../../core/widgets/walkthrough_modulo.dart';
 /// usuario tiene acciones). El contenedor y las pantallas son comunes
 /// (`walkthrough_modulo.dart`); acá solo vive el contenido y la demo. Mismo
 /// azul que la ayuda de Pedidos.
-Future<void> abrirAyudaDetalleItem(BuildContext context) => abrirWalkthrough(context, _modulo);
+Future<void> abrirAyudaDetalleItem(BuildContext context) =>
+    abrirWalkthrough(context, _modulo);
 
 const _pastel = Color(0xFFDBEAFE);
 const _fuerte = AppColors.accent;
@@ -99,7 +100,9 @@ class _DemoDetalleItem extends StatelessWidget {
       duracion: const Duration(milliseconds: 5200),
       builder: (context, t, vuelta) {
         final e = _ejemplos[vuelta % _ejemplos.length];
-        final entrada = Curves.easeOutCubic.transform(walkthroughTramo(t, 0, 0.10));
+        final entrada = Curves.easeOutCubic.transform(
+          walkthroughTramo(t, 0, 0.10),
+        );
         final alerta = walkthroughTramo(t, 0.72, 0.84);
 
         return Stack(
@@ -144,8 +147,15 @@ class _DemoDetalleItem extends StatelessWidget {
                     paso: _pasos[i],
                     valor: i == 4 ? '' : e.cantidad,
                     detalle: i == 1 ? e.cajon : null,
-                    aparicion: walkthroughTramo(t, _aparicion[i], _aparicion[i] + 0.1),
-                    conLinea: i < _pasos.length - 1 && t >= (i + 1 < _aparicion.length ? _aparicion[i + 1] : 1),
+                    aparicion: walkthroughTramo(
+                      t,
+                      _aparicion[i],
+                      _aparicion[i] + 0.1,
+                    ),
+                    conLinea:
+                        i < _pasos.length - 1 &&
+                        t >=
+                            (i + 1 < _aparicion.length ? _aparicion[i + 1] : 1),
                   ),
                 ),
             // Alerta del cliente.
@@ -196,17 +206,36 @@ class _Tarjeta extends StatelessWidget {
         children: [
           SizedBox(
             width: 62,
-            child: Text(etiqueta, style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.6)),
+            child: Text(
+              etiqueta,
+              style: TextStyle(
+                fontSize: 8,
+                fontWeight: FontWeight.w800,
+                color: color,
+                letterSpacing: 0.6,
+              ),
+            ),
           ),
           Expanded(
             child: Text(
               texto,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color),
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
-          Text(cantidad, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
+          Text(
+            cantidad,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -242,13 +271,20 @@ class _FilaPaso extends StatelessWidget {
               alignment: Alignment.topCenter,
               children: [
                 if (conLinea)
-                  Positioned(top: 14, bottom: -4, child: Container(width: 1.5, color: AppColors.border)),
+                  Positioned(
+                    top: 14,
+                    bottom: -4,
+                    child: Container(width: 1.5, color: AppColors.border),
+                  ),
                 Transform.scale(
                   scale: 1 + 0.35 * math.sin(math.pi * aparicion),
                   child: Container(
                     width: 14,
                     height: 14,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: paso.color.withValues(alpha: 0.15)),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: paso.color.withValues(alpha: 0.15),
+                    ),
                     child: Icon(paso.icono, size: 9, color: paso.color),
                   ),
                 ),
@@ -256,7 +292,14 @@ class _FilaPaso extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(paso.titulo, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.text)),
+          Text(
+            paso.titulo,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
+          ),
           if (detalle != null) ...[
             const SizedBox(width: 5),
             Flexible(
@@ -270,7 +313,14 @@ class _FilaPaso extends StatelessWidget {
           ] else
             const Spacer(),
           if (detalle != null) const SizedBox(width: 4),
-          Text(valor, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: paso.color)),
+          Text(
+            valor,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: paso.color,
+            ),
+          ),
         ],
       ),
     );
@@ -293,7 +343,11 @@ class _Alerta extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.alertTx),
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: AppColors.alertTx,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
@@ -302,13 +356,21 @@ class _Alerta extends StatelessWidget {
               children: [
                 const Text(
                   'Ojo con este producto',
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppColors.alertTx),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.alertTx,
+                  ),
                 ),
                 Text(
                   texto,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.text),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
                 ),
               ],
             ),
