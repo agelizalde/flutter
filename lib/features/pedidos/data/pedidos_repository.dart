@@ -94,6 +94,12 @@ class PedidosRepository {
     String nota,
   ) => _pedidosApi.crearObservacionSubpedido(idPedidoSubpedido, nota);
 
+  Future<List<PedidoNota>> notasPedido(int idPedido) =>
+      _pedidosApi.notasPedido(idPedido);
+
+  Future<void> crearNotaPedido(int idPedido, String texto) =>
+      _pedidosApi.crearNotaPedido(idPedido, texto);
+
   Future<ObsGlobalesItem> obsGlobalesItem(int idPedidoSubpedidoItem) =>
       _pedidosApi.obsGlobalesItem(idPedidoSubpedidoItem);
 

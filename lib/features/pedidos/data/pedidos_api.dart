@@ -235,6 +235,26 @@ class PedidosApi {
     return SubpedidoObservaciones.fromJson(res.data!);
   }
 
+  /// Historial de notas del pedido (`GET /pedidos/notas-adm/list`).
+  Future<List<PedidoNota>> notasPedido(int idPedido) async {
+    final res = await _dio.get<List<dynamic>>(
+      '/pedidos/notas-adm/list',
+      queryParameters: {'id_pedido': idPedido},
+    );
+    return (res.data ?? const [])
+        .map((e) => PedidoNota.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Nueva nota de solo texto (`POST /pedidos/notas-adm`, multipart sin
+  /// archivos -- el endpoint es el mismo que usa la web con adjuntos).
+  Future<void> crearNotaPedido(int idPedido, String texto) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/pedidos/notas-adm',
+      data: FormData.fromMap({'id_pedido': idPedido, 'texto': texto}),
+    );
+  }
+
   Future<ObsGlobalesItem> obsGlobalesItem(int idPedidoSubpedidoItem) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/pedidos/items/$idPedidoSubpedidoItem/observaciones-globales',

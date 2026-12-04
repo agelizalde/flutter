@@ -66,6 +66,12 @@ final subpedidoInfoProvider = FutureProvider.family
           .subpedidoInfo(idPedidoSubpedido);
     });
 
+/// Historial de notas del pedido (Pedido info → ⚙ → Notas).
+final pedidoNotasProvider = FutureProvider.family
+    .autoDispose<List<PedidoNota>, int>((ref, idPedido) {
+      return ref.watch(pedidosRepositoryProvider).notasPedido(idPedido);
+    });
+
 /// Observaciones del subpedido (⋮ → Observaciones, y el puntito rojo).
 final subpedidoObservacionesProvider = FutureProvider.family
     .autoDispose<SubpedidoObservaciones, int>((ref, idPedidoSubpedido) {

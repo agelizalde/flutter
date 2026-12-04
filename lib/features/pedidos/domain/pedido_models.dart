@@ -89,6 +89,7 @@ class SubpedidoResumen {
     required this.tipoNombre,
     required this.totalItemsActivos,
     required this.rowVersion,
+    this.nombre,
   });
 
   factory SubpedidoResumen.fromJson(Map<String, dynamic> j) => SubpedidoResumen(
@@ -98,9 +99,16 @@ class SubpedidoResumen {
     tipoNombre: j['tipo_nombre'] as String? ?? '',
     totalItemsActivos: j['total_items_activos'] as int? ?? 0,
     rowVersion: j['row_version'] as int? ?? 1,
+    nombre: (j['nombre'] as String?)?.trim().isNotEmpty == true
+        ? (j['nombre'] as String).trim()
+        : null,
   );
 
   final int idPedidoSubpedido;
+
+  /// Nombre/referencia opcional del subpedido (`ps.nombre`, se edita en la
+  /// web con el lápiz de la pestaña). `null` si no tiene.
+  final String? nombre;
 
   /// Pedido dueño de este subpedido (`ps.id_pedido`) — necesario para poder
   /// invalidar `pedidoSubpedidosProvider`/`pedidoInfoProvider` desde
@@ -1062,6 +1070,33 @@ class SubpedidoInfo {
       control.isEmpty &&
       carga == null &&
       entrega == null;
+}
+
+/// Nota del historial del pedido (`pedidos_notas_adm`) -- el mismo que se ve
+/// en la web en /ventas/pedidos/:id → Acciones → Notas. La app solo carga
+/// texto; si la nota trae adjuntos (cargados desde la web) se muestra cuántos.
+class PedidoNota {
+  PedidoNota({
+    required this.id,
+    required this.texto,
+    this.usuario,
+    this.fecha,
+    this.cantidadAdjuntos = 0,
+  });
+
+  factory PedidoNota.fromJson(Map<String, dynamic> j) => PedidoNota(
+    id: j['id_pedido_nota_adm'] as int,
+    texto: (j['texto'] as String?) ?? '',
+    usuario: j['usuario_creacion_username'] as String?,
+    fecha: parseDateOrNull(j['creado_en']),
+    cantidadAdjuntos: (j['archivos'] as List<dynamic>?)?.length ?? 0,
+  );
+
+  final int id;
+  final String texto;
+  final String? usuario;
+  final DateTime? fecha;
+  final int cantidadAdjuntos;
 }
 
 /// Nota de `pedidos_subpedidos_notas`.

@@ -9,6 +9,7 @@ import '../../../core/utils/parsing.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/pedidos_providers.dart';
 import '../domain/pedido_models.dart';
+import 'pedido_notas_screen.dart';
 import 'widgets/modificar_eta_sheet.dart';
 import 'widgets/modificar_lugar_sheet.dart';
 import 'widgets/modificar_movil_sheet.dart';
@@ -190,7 +191,18 @@ class _AjustesMenuButton extends ConsumerWidget {
     final puedeModMovil = puedeEditar && editable && movilHabilitado;
     final puedeAnular = puedeEditar && anulable;
 
+    final hayModificaciones = puedeModEta || puedeModLugar || puedeModMovil;
     final items = <PopupMenuEntry<String>>[
+      // Notas: para cualquiera que vea el pedido (escribir pide pedidos.crear,
+      // ver PedidoNotasScreen).
+      const PopupMenuItem(
+        value: 'notas',
+        child: _MenuItemRow(
+          icono: Icons.sticky_note_2_outlined,
+          texto: 'Notas',
+        ),
+      ),
+      if (hayModificaciones || puedeAnular) const PopupMenuDivider(),
       if (puedeModEta)
         const PopupMenuItem(
           value: 'mod_eta',
@@ -216,8 +228,7 @@ class _AjustesMenuButton extends ConsumerWidget {
           ),
         ),
       if (puedeAnular) ...[
-        if (puedeModEta || puedeModLugar || puedeModMovil)
-          const PopupMenuDivider(),
+        if (hayModificaciones) const PopupMenuDivider(),
         const PopupMenuItem(
           value: 'anular',
           child: _MenuItemRow(
@@ -229,13 +240,20 @@ class _AjustesMenuButton extends ConsumerWidget {
       ],
     ];
 
-    if (items.isEmpty) return const SizedBox.shrink();
-
     return PopupMenuButton<String>(
       icon: const Icon(Icons.settings_outlined),
       itemBuilder: (context) => items,
       onSelected: (value) {
         switch (value) {
+          case 'notas':
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PedidoNotasScreen(
+                  idPedido: detalle.idPedido,
+                  codigo: detalle.codigoPedido,
+                ),
+              ),
+            );
           case 'mod_eta':
             _modEta(context, ref);
           case 'mod_lugar':
@@ -522,10 +540,7 @@ class _Contenido extends ConsumerWidget {
                       for (final sp in subpedidos)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: _SubpedidoRow(
-                            subpedido: sp,
-                            codigoPedido: detalle.codigoPedido,
-                          ),
+                          child: _SubpedidoRow(subpedido: sp),
                         ),
                       _NuevoSubpedidoBoton(detalle: detalle),
                     ],
@@ -745,10 +760,9 @@ class _CabeceraCard extends StatelessWidget {
 }
 
 class _SubpedidoRow extends StatelessWidget {
-  const _SubpedidoRow({required this.subpedido, required this.codigoPedido});
+  const _SubpedidoRow({required this.subpedido});
 
   final SubpedidoResumen subpedido;
-  final String codigoPedido;
 
   @override
   Widget build(BuildContext context) {
@@ -777,8 +791,11 @@ class _SubpedidoRow extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
+                // "Nombre - Tipo", o solo el tipo si no tiene nombre.
                 child: Text(
-                  '${subpedido.tipoNombre} ($codigoPedido)',
+                  subpedido.nombre == null
+                      ? subpedido.tipoNombre
+                      : '${subpedido.nombre} - ${subpedido.tipoNombre}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
